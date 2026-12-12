@@ -42,3 +42,11 @@ void printOptions(Options* o)
 
     printf("\n");
 }
+
+void printTarget(const Target* t)
+{
+    char source[INET_ADDRSTRLEN];
+
+    inet_ntop(AF_INET, &t->source, source, sizeof(source));
+    printf("target '%s' -> %s (source: %s)\n", t->name, t->ip, source);
+}

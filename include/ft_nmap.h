@@ -3,10 +3,19 @@
 
 #include <errno.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+
+#include <arpa/inet.h> /* inet_ntop, inet_pton, INET_ADDRSTRLEN */
+#include <netdb.h> /* getaddrinfo, freeaddrinfo, gai_strerror */
+#include <netinet/in.h> /* struct in_addr, struct sockaddr_in */
+#include <netinet/ip_icmp.h> /* ICMP_DEST_UNREACH, ICMP_PORT_UNREACH */
+#include <netinet/tcp.h> /* TH_SYN, TH_ACK, TH_RST, ... */
+#include <sys/socket.h> /* socket, connect, getsockname */
+#include <unistd.h> /* close */
 
 /************** Defaults **************/
 #define MAX_PORTS 1024 /* Max Number ports per scan */
@@ -19,12 +28,6 @@
 #define DEFAULT_TTL 64
 
 /* Data Structs */
-typedef enum {
-    Unknown,
-    Success,
-    Failure,
-} ScanResult;
-
 typedef enum {
     SCAN_SYN,
     SCAN_NULL,
@@ -44,6 +47,31 @@ typedef struct {
     int speedup;
 } Options;
 
+typedef enum {
+    STATE_UNKNOWN,
+    STATE_OPEN,
+    STATE_CLOSED,
+    STATE_FILTERED,
+    STATE_OPEN_FILTERED,
+    STATE_UNFILTERED,
+} PortState;
+
+typedef struct {
+    bool received;
+    uint8_t protocol;
+    uint8_t tcpFlags;
+    uint8_t icmpType;
+    uint8_t icmpCode;
+} Reply;
+
+/************** Network-related defs **************/
+typedef struct {
+    char name[256];
+    char ip[INET_ADDRSTRLEN];
+    struct in_addr addr;
+    struct in_addr source;
+} Target;
+
 /************** Parsing **************/
 int parser(int ac, char** av, Options* options);
 int parseInt(const char* s, int min, int max, int* out);
@@ -51,8 +79,16 @@ int parsePorts(const char* arg, Options* options);
 int parseScans(const char* arg, Options* options);
 const char* scanName(ScanType scan);
 
+/************** Network **************/
+int resolveTarget(const char* input, Target* target);
+PortState classifyReply(ScanType scan, const Reply* reply);
+uint16_t checksum(const void* data, size_t len);
+uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t protocol, const void* segment,
+    size_t len);
+
 /************** Display **************/
 void printHelp(void);
 void printOptions(Options* o); /* for debugging purposes */
+void printTarget(const Target* t); /* for debugging purposes */
 
 #endif
