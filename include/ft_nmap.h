@@ -12,8 +12,10 @@
 #include <arpa/inet.h> /* inet_ntop, inet_pton, INET_ADDRSTRLEN */
 #include <netdb.h> /* getaddrinfo, freeaddrinfo, gai_strerror */
 #include <netinet/in.h> /* struct in_addr, struct sockaddr_in */
+#include <netinet/ip.h> /* struct iphdr */
 #include <netinet/ip_icmp.h> /* ICMP_DEST_UNREACH, ICMP_PORT_UNREACH */
-#include <netinet/tcp.h> /* TH_SYN, TH_ACK, TH_RST, ... */
+#include <netinet/tcp.h> /* struct tcphdr, TH_SYN, TH_ACK, TH_RST, ... */
+#include <netinet/udp.h> /* struct udphdr */
 #include <sys/socket.h> /* socket, connect, getsockname */
 #include <unistd.h> /* close */
 
@@ -26,6 +28,7 @@
 #define DEFAULT_SPEEDUP 0
 #define DEFAULT_TIMEOUT 700
 #define DEFAULT_TTL 64
+#define SRC_PORT_BASE 40000 /* our probes leave from 40000 + scan type */
 
 /* Data Structs */
 typedef enum {
@@ -72,6 +75,18 @@ typedef struct {
     struct in_addr source;
 } Target;
 
+/* Everything needed to build one packet: "this scan, from here, to there". */
+typedef struct {
+    ScanType scan;
+    struct in_addr src;
+    struct in_addr dst;
+    uint16_t srcPort;
+    uint16_t dstPort;
+    uint8_t ttl;
+} Probe;
+
+#define PROBE_MAX_SIZE (sizeof(struct iphdr) + sizeof(struct tcphdr)) /* 40 bytes */
+
 /************** Parsing **************/
 int parser(int ac, char** av, Options* options);
 int parseInt(const char* s, int min, int max, int* out);
@@ -85,6 +100,9 @@ PortState classifyReply(ScanType scan, const Reply* reply);
 uint16_t checksum(const void* data, size_t len);
 uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t protocol, const void* segment,
     size_t len);
+size_t buildProbe(const Probe* probe, uint8_t* packet);
+int openRawSocket(void);
+int sendProbe(int sock, const Probe* probe);
 
 /************** Display **************/
 void printHelp(void);
