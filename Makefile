@@ -5,7 +5,8 @@ LDLIBS := -lpcap -lpthread
 SRCS := src/main.c \
         src/parser/parser.c \
         src/parser/ports.c \
-        src/visual/display.c
+        src/visual/display.c \
+		src/parser/scans.c
 OBJS := $(SRCS:.c=.o)
 
 all: $(NAME)

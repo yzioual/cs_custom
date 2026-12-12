@@ -1,0 +1,21 @@
+BasedOnStyle: WebKit
+IndentWidth: 4
+ColumnLimit: 0
+PointerAlignment: Left
+SpaceBeforeParens: Never
+BreakBeforeBraces: WebKit
+BraceWrapping:
+  AfterFunction: true
+  AfterClass: false
+  AfterControlStatement: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: false
+IndentCaseLabels: false
+SortIncludes: true
+ReflowComments: true
+UseTab: Never
+TabWidth: 8
+ContinuationIndentWidth: 4
