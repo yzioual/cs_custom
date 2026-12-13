@@ -50,3 +50,51 @@ void printTarget(const Target* t)
     inet_ntop(AF_INET, &t->source, source, sizeof(source));
     printf("target '%s' -> %s (source: %s)\n", t->name, t->ip, source);
 }
+
+/* "SA" for SYN+ACK, "R" for RST, ... like tcpdump, "none" for no flags. */
+static const char* flagsText(uint8_t flags, char* buf)
+{
+    const char letters[] = "FSRPAU"; /* FIN SYN RST PSH ACK URG: bits 0 to 5 */
+    int n = 0;
+
+    for(int bit = 0; bit < 6; bit++)
+        if(flags & (1 << bit))
+            buf[n++] = letters[bit];
+    buf[n] = '\0';
+    return (n ? buf : "none");
+}
+
+void printPacket(const Packet* p)
+{
+    char src[INET_ADDRSTRLEN];
+    char dst[INET_ADDRSTRLEN];
+    char flags[8];
+
+    inet_ntop(AF_INET, &p->src, src, sizeof(src));
+    inet_ntop(AF_INET, &p->dst, dst, sizeof(dst));
+    if(p->protocol == IPPROTO_TCP)
+        printf("  got TCP  %s:%d -> %s:%d [%s] ttl %d\n", src, p->srcPort, dst, p->dstPort,
+            flagsText(p->tcpFlags, flags), p->ttl);
+    else if(p->protocol == IPPROTO_UDP)
+        printf("  got UDP  %s:%d -> %s:%d ttl %d\n", src, p->srcPort, dst, p->dstPort, p->ttl);
+    else
+        printf("  got ICMP %s -> %s type %d code %d, about %s :%d -> :%d\n", src, dst, p->icmpType, p->icmpCode,
+            p->innerProtocol == IPPROTO_TCP ? "TCP" : p->innerProtocol == IPPROTO_UDP ? "UDP" : "?",
+            p->innerSrcPort, p->innerDstPort);
+}
+
+const char* stateName(PortState state)
+{
+    static const char* names[] = {
+        [STATE_UNKNOWN] = "Unknown",
+        [STATE_OPEN] = "Open",
+        [STATE_CLOSED] = "Closed",
+        [STATE_FILTERED] = "Filtered",
+        [STATE_OPEN_FILTERED] = "Open|Filtered",
+        [STATE_UNFILTERED] = "Unfiltered",
+    };
+
+    if(state < STATE_UNKNOWN || state > STATE_UNFILTERED)
+        return "Unknown";
+    return names[state];
+}

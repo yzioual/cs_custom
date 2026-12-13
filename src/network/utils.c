@@ -47,3 +47,12 @@ uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t proto
     memcpy(buf + PSEUDO_HEADER_SIZE, segment, len);
     return checksum(buf, PSEUDO_HEADER_SIZE + len);
 }
+
+/* Milliseconds since the epoch: for timeouts and measuring the scan time. */
+uint64_t nowMs(void)
+{
+    struct timeval tv;
+
+    gettimeofday(&tv, NULL);
+    return (uint64_t)tv.tv_sec * 1000 + (uint64_t)tv.tv_usec / 1000;
+}

@@ -16,7 +16,10 @@
 #include <netinet/ip_icmp.h> /* ICMP_DEST_UNREACH, ICMP_PORT_UNREACH */
 #include <netinet/tcp.h> /* struct tcphdr, TH_SYN, TH_ACK, TH_RST, ... */
 #include <netinet/udp.h> /* struct udphdr */
+#include <pcap/pcap.h> /* packet capture */
+#include <poll.h> /* poll: waiting for captured packets */
 #include <sys/socket.h> /* socket, connect, getsockname */
+#include <sys/time.h> /* gettimeofday */
 #include <unistd.h> /* close */
 
 /************** Defaults **************/
@@ -65,6 +68,7 @@ typedef struct {
     uint8_t tcpFlags;
     uint8_t icmpType;
     uint8_t icmpCode;
+    uint8_t ttl; /* TTL of the reply: for the --os bonus */
 } Reply;
 
 /************** Network-related defs **************/
@@ -87,6 +91,29 @@ typedef struct {
 
 #define PROBE_MAX_SIZE (sizeof(struct iphdr) + sizeof(struct tcphdr)) /* 40 bytes */
 
+/*
+** One captured packet, decoded. For an ICMP error, the "inner" fields
+** describe OUR probe that the error is about (ICMP quotes it back).
+*/
+typedef struct {
+    uint8_t protocol; /* IPPROTO_TCP, IPPROTO_UDP or IPPROTO_ICMP */
+    struct in_addr src;
+    struct in_addr dst;
+    uint8_t ttl;
+    uint16_t srcPort; /* TCP/UDP only, host order */
+    uint16_t dstPort;
+    uint8_t tcpFlags;
+    uint8_t icmpType;
+    uint8_t icmpCode;
+    uint8_t innerProtocol; /* ICMP errors only: the quoted probe */
+    uint16_t innerSrcPort;
+    uint16_t innerDstPort;
+    struct in_addr innerDst; /* where the quoted probe was going */
+} Packet;
+
+#define CAPTURE_SNAPLEN 256 /* bytes kept per packet: headers are enough */
+#define CAPTURE_READ_TIMEOUT 10 /* ms, required by pcap; we wait with poll() instead */
+
 /************** Parsing **************/
 int parser(int ac, char** av, Options* options);
 int parseInt(const char* s, int min, int max, int* out);
@@ -103,10 +130,18 @@ uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t proto
 size_t buildProbe(const Probe* probe, uint8_t* packet);
 int openRawSocket(void);
 int sendProbe(int sock, const Probe* probe);
+uint64_t nowMs(void);
+pcap_t* openCapture(const Target* target);
+int linkOffset(int datalink);
+bool decodePacket(const u_char* frame, size_t caplen, int offset, Packet* out);
+int waitForPackets(pcap_t* handle, uint64_t deadline);
+int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, int timeoutMs);
 
 /************** Display **************/
 void printHelp(void);
 void printOptions(Options* o); /* for debugging purposes */
 void printTarget(const Target* t); /* for debugging purposes */
+void printPacket(const Packet* p); /* for debugging purposes */
+const char* stateName(PortState state);
 
 #endif

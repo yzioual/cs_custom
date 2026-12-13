@@ -13,17 +13,19 @@ void initOptions(Options* options)
     options->speedup = DEFAULT_SPEEDUP;
 }
 
-/*
-** TEMPORARY (Step 5): sends one probe per selected scan to the FIRST port
-** only, so you can watch them with tcpdump. Replaced by the real scan loop
-** in Step 8.
-*/
-static void sendTestProbes(int sock, const Options* options, const Target* target)
+static void scanFirstPort(int sock, const Options* options, const Target* target)
 {
+    Probe probes[SCAN_COUNT];
+    Reply replies[SCAN_COUNT];
+    int count = 0;
+    pcap_t* capture = openCapture(target);
+
+    if(capture == NULL)
+        return;
     for(int s = 0; s < SCAN_COUNT; s++) {
         if(!options->scans[s])
             continue;
-        Probe probe = {
+        probes[count] = (Probe) {
             .scan = s,
             .src = target->source,
             .dst = target->addr,
@@ -31,10 +33,18 @@ static void sendTestProbes(int sock, const Options* options, const Target* targe
             .dstPort = options->ports[0],
             .ttl = DEFAULT_TTL,
         };
-        if(sendProbe(sock, &probe) == 0)
-            printf("sent %-4s  %s:%d -> %s:%d\n", scanName(s), inet_ntoa(target->source), probe.srcPort, target->ip,
-                probe.dstPort);
+        if(sendProbe(sock, &probes[count]) == 0)
+            count++;
     }
+    uint64_t start = nowMs();
+    if(waitForReplies(capture, probes, replies, count, DEFAULT_TIMEOUT) == 0) {
+        printf("port %d (replies collected in %llu ms):\n", options->ports[0],
+            (unsigned long long)(nowMs() - start));
+        for(int i = 0; i < count; i++)
+            printf("  %-4s %s\n", scanName(probes[i].scan),
+                stateName(classifyReply(probes[i].scan, &replies[i])));
+    }
+    pcap_close(capture);
 }
 
 int main(int ac, char** av)
@@ -55,7 +65,7 @@ int main(int ac, char** av)
             if(resolveTarget(options.targets[i], &target) != 0)
                 continue;
             printTarget(&target);
-            sendTestProbes(sock, &options, &target); /* later: scanTarget(...) */
+            scanFirstPort(sock, &options, &target); /* later: scanTarget(...) */
         }
         close(sock);
     }
