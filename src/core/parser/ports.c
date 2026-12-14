@@ -1,3 +1,13 @@
+/**
+ * @file    scan.c
+ * @brief   Batch-based port scanner with parallel workers.
+ *
+ *
+ * Each worker owns a pcap handle and claims port batches from a shared
+ * counter. All workers see every reply; each keeps only those matching
+ * its own probes.
+ */
+
 #include "ft_nmap.h"
 
 /*
@@ -14,6 +24,8 @@ static int parseRange(char* token, int* start, int* end)
         *end = *start;
         return 0;
     }
+    if(dash == token || dash[1] == '\0') /* "-5" (negative port) or "5-" */
+        return (fprintf(stderr, "[ft_nmap] invalid port '%s': use N or N-M with 1 <= N <= M <= 65535\n", token), -1);
     *dash = '\0'; /* "1-10" becomes "1" and "10" */
     if(parseInt(token, 1, MAX_PORT_NUMBER, start) != 0 || parseInt(dash + 1, 1, MAX_PORT_NUMBER, end) != 0)
         return -1;

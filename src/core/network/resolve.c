@@ -1,4 +1,16 @@
+/**
+ * @file    scan.c
+ * @brief   Batch-based port scanner with parallel workers.
+ *
+ *
+ * Each worker owns a pcap handle and claims port batches from a shared
+ * counter. All workers see every reply; each keeps only those matching
+ * its own probes.
+ */
+
 #include "ft_nmap.h"
+
+/* --- private API --- */
 
 static int findSourceAddr(struct in_addr dst, struct in_addr* src)
 {
@@ -24,6 +36,8 @@ static int findSourceAddr(struct in_addr dst, struct in_addr* src)
     return 0;
 }
 
+/* --- public API --- */
+
 int resolveTarget(const char* input, Target* target)
 {
     struct addrinfo hints;
@@ -45,4 +59,14 @@ int resolveTarget(const char* input, Target* target)
     if(findSourceAddr(target->addr, &target->source) != 0)
         return -1;
     return 0;
+}
+
+bool reverseDns(struct in_addr addr, char* host, size_t len)
+{
+    struct sockaddr_in sa;
+
+    memset(&sa, 0, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_addr = addr;
+    return getnameinfo((struct sockaddr*)&sa, sizeof(sa), host, len, NULL, 0, NI_NAMEREQD) == 0;
 }

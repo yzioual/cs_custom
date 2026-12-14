@@ -2,25 +2,19 @@ NAME := ft_nmap
 CC := cc
 CFLAGS := -Wall -Wextra -Werror -g -Iinclude
 LDLIBS := -lpcap -lpthread
-SRCS := src/main.c \
-        src/parser/parser.c \
-        src/parser/ports.c \
-        src/visual/display.c \
-        src/parser/scans.c \
-        src/network/parse.c \
-        src/network/classify.c \
-        src/network/utils.c \
-        src/network/packet.c \
-        src/network/capture.c \
-        src/network/match.c
-OBJS := $(SRCS:.c=.o)
+OBJ_DIR := build
+SRC_DIR := src
+SRCS := $(shell find $(SRC_DIR) -name '*.c')
+OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 
 all: $(NAME)
 $(NAME): $(OBJS)
 	$(CC) $(OBJS) $(LDLIBS) -o $(NAME)
-$(OBJS): include/ft_nmap.h
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c include/ft_nmap.h
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
 clean:
-	rm -f $(OBJS)
+	rm -rf $(OBJ_DIR)
 fclean: clean
 	rm -f $(NAME)
 re: fclean all

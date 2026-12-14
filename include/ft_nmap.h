@@ -18,6 +18,7 @@
 #include <netinet/udp.h> /* struct udphdr */
 #include <pcap/pcap.h> /* packet capture */
 #include <poll.h> /* poll: waiting for captured packets */
+#include <pthread.h> /* --speedup threads */
 #include <sys/socket.h> /* socket, connect, getsockname */
 #include <sys/time.h> /* gettimeofday */
 #include <unistd.h> /* close */
@@ -29,17 +30,19 @@
 #define DEFAULT_PORT_LAST 1024
 #define MAX_SPEEDUP 250
 #define DEFAULT_SPEEDUP 0
-#define DEFAULT_TIMEOUT 700
+#define DEFAULT_TIMEOUT 700 /* ms to wait for the replies of one batch */
+#define MAX_TIMEOUT 60000
 #define DEFAULT_TTL 64
 #define SRC_PORT_BASE 40000 /* our probes leave from 40000 + scan type */
+#define BATCH_PORTS 16 /* ports sent together, then one wait for all their replies */
 
 /* Data Structs */
 typedef enum {
     SCAN_SYN,
     SCAN_NULL,
-    SCAN_ACK,
     SCAN_FIN,
     SCAN_XMAS,
+    SCAN_ACK,
     SCAN_UDP,
     SCAN_COUNT,
 } ScanType;
@@ -51,6 +54,12 @@ typedef struct {
     int portCount;
     bool scans[SCAN_COUNT];
     int speedup;
+    int timeout;
+    int ttl;
+    bool spoof;
+    struct in_addr sourceIp;
+    bool dns;
+    bool os;
 } Options;
 
 typedef enum {
@@ -70,6 +79,13 @@ typedef struct {
     uint8_t icmpCode;
     uint8_t ttl; /* TTL of the reply: for the --os bonus */
 } Reply;
+
+/* The result of one port: one state per scan (only selected scans are filled). */
+typedef struct {
+    int port;
+    PortState states[SCAN_COUNT];
+    uint8_t ttl; /* TTL of a TCP/UDP reply from the target, 0 if none: for --os */
+} PortResult;
 
 /************** Network-related defs **************/
 typedef struct {
@@ -136,12 +152,17 @@ int linkOffset(int datalink);
 bool decodePacket(const u_char* frame, size_t caplen, int offset, Packet* out);
 int waitForPackets(pcap_t* handle, uint64_t deadline);
 int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, int timeoutMs);
+int scanTarget(int sock, const Options* options, const Target* target, PortResult* results);
+bool reverseDns(struct in_addr addr, char* host, size_t len);
 
 /************** Display **************/
 void printHelp(void);
-void printOptions(Options* o); /* for debugging purposes */
-void printTarget(const Target* t); /* for debugging purposes */
-void printPacket(const Packet* p); /* for debugging purposes */
+void printConfig(const Options* options, const Target* target);
+void printResults(const Options* options, const Target* target, const PortResult* results);
 const char* stateName(PortState state);
+
+/************** Core **************/
+void initOptions(Options* options);
+void freeOptions(Options* options);
 
 #endif

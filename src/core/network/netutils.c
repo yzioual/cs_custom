@@ -1,7 +1,25 @@
+/**
+ * @file    scan.c
+ * @brief   Batch-based port scanner with parallel workers.
+ *
+ *
+ * Each worker owns a pcap handle and claims port batches from a shared
+ * counter. All workers see every reply; each keeps only those matching
+ * its own probes.
+ */
+
 #include "ft_nmap.h"
 
 #define PSEUDO_HEADER_SIZE 12
 #define MAX_SEGMENT_SIZE 64
+
+struct pseudoHeader {
+    uint32_t src;
+    uint32_t dst;
+    uint8_t zero;
+    uint8_t protocol;
+    uint16_t length;
+};
 
 uint16_t checksum(const void* data, size_t len)
 {
@@ -20,17 +38,13 @@ uint16_t checksum(const void* data, size_t len)
     return (uint16_t)~sum;
 }
 
-struct pseudoHeader {
-    uint32_t src;
-    uint32_t dst;
-    uint8_t zero;
-    uint8_t protocol;
-    uint16_t length;
-};
-
 _Static_assert(sizeof(struct pseudoHeader) == PSEUDO_HEADER_SIZE, "pseudo-header must be 12 bytes");
 
-uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t protocol, const void* segment,
+uint16_t transportChecksum(
+    struct in_addr src,
+    struct in_addr dst,
+    uint8_t protocol,
+    const void* segment,
     size_t len)
 {
     uint8_t buf[PSEUDO_HEADER_SIZE + MAX_SEGMENT_SIZE];
@@ -48,7 +62,6 @@ uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t proto
     return checksum(buf, PSEUDO_HEADER_SIZE + len);
 }
 
-/* Milliseconds since the epoch: for timeouts and measuring the scan time. */
 uint64_t nowMs(void)
 {
     struct timeval tv;

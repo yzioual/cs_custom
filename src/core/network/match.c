@@ -1,3 +1,10 @@
+/**
+ * @file    matche.c
+ * @brief   Reply matching.
+ *
+ *
+ */
+
 #include "ft_nmap.h"
 
 static bool matchesTransport(const Packet* packet, const Probe* probe)
@@ -12,11 +19,6 @@ static bool matchesTransport(const Packet* packet, const Probe* probe)
         && packet->srcPort == probe->dstPort && packet->dstPort == probe->srcPort;
 }
 
-/*
-   An ICMP error quotes the probe it's about, exactly as we sent it (ports
-   NOT swapped). It may come from the target OR from a firewall on the way,
-   so we don't check who sent it, only what it quotes.
-*/
 static bool matchesIcmp(const Packet* packet, const Probe* probe)
 {
     uint8_t protocol = (probe->scan == SCAN_UDP ? IPPROTO_UDP : IPPROTO_TCP);
