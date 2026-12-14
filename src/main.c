@@ -10,8 +10,8 @@
  *
  * @param sock      The file descriptor to use to send packets.
  * @param options   Global options instance that contain all the user input.
- * @param input
- * @return  A non-zero if the pipeline failed and a zero otherwise.
+ * @param input     Current target. Look at the caller (while loop) in main().
+ * @return          A non-zero if the pipeline failed and a zero otherwise.
  */
 static int runPipeline(int skt, const Options* options, const char* input)
 {

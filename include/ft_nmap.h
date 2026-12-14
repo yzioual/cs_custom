@@ -77,14 +77,13 @@ typedef struct {
     uint8_t tcpFlags;
     uint8_t icmpType;
     uint8_t icmpCode;
-    uint8_t ttl; /* TTL of the reply: for the --os bonus */
+    uint8_t ttl;
 } Reply;
 
-/* The result of one port: one state per scan (only selected scans are filled). */
 typedef struct {
     int port;
     PortState states[SCAN_COUNT];
-    uint8_t ttl; /* TTL of a TCP/UDP reply from the target, 0 if none: for --os */
+    uint8_t ttl;
 } PortResult;
 
 /************** Network-related defs **************/
@@ -95,7 +94,6 @@ typedef struct {
     struct in_addr source;
 } Target;
 
-/* Everything needed to build one packet: "this scan, from here, to there". */
 typedef struct {
     ScanType scan;
     struct in_addr src;
@@ -139,7 +137,7 @@ const char* scanName(ScanType scan);
 
 /************** Network **************/
 int resolveTarget(const char* input, Target* target);
-PortState classifyReply(ScanType scan, const Reply* reply);
+PortState classify(ScanType scan, const Reply* reply);
 uint16_t checksum(const void* data, size_t len);
 uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t protocol, const void* segment,
     size_t len);
