@@ -8,12 +8,12 @@
 /**
  * @brief Resolve, scan, and print per target.
  *
- * @param sock
- * @param options
+ * @param sock      The file descriptor to use to send packets.
+ * @param options   Global options instance that contain all the user input.
  * @param input
  * @return  A non-zero if the pipeline failed and a zero otherwise.
  */
-static int runPipeline(int sock, const Options* options, const char* input)
+static int runPipeline(int skt, const Options* options, const char* input)
 {
     Target target;
     PortResult* results;
@@ -33,7 +33,7 @@ static int runPipeline(int sock, const Options* options, const char* input)
     }
 
     printConfig(options, &target);
-    ret = scanTarget(sock, options, &target, results);
+    ret = scanTarget(skt, options, &target, results);
     if(ret == 0) {
         printResults(options, &target, results);
     }
@@ -61,7 +61,8 @@ int main(int ac, char** av)
         return 1;
     }
 
-    for(int i = 0; i < options.targetCount; i++) {
+    int i = -1;
+    while(++i < options.targetCount) {
         if(i > 0) {
             printf("\n");
         }

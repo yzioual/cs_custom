@@ -13,8 +13,15 @@
  */
 void freeOptions(Options* options)
 {
-    for(int i = 0; i < options->targetCount; i++)
+    if(options == NULL) {
+        fprintf(stderr, "[ft_nmap] options structure is null, there is nothing to freee.");
+        return;
+    }
+
+    int i = -1;
+    while(++i < options->targetCount) {
         free(options->targets[i]);
+    }
     free(options->targets);
 }
 

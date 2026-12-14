@@ -10,6 +10,8 @@
 
 #include "ft_nmap.h"
 
+/* ---- private API ---- */
+
 static uint8_t tcpFlagsFor(ScanType scan)
 {
     if(scan == SCAN_SYN)
@@ -76,6 +78,8 @@ static size_t buildUdp(const Probe* probe, uint8_t* packet)
     return len;
 }
 
+/* ---- public API ---- */
+
 size_t buildProbe(const Probe* probe, uint8_t* packet)
 {
     memset(packet, 0, PROBE_MAX_SIZE);
@@ -84,24 +88,31 @@ size_t buildProbe(const Probe* probe, uint8_t* packet)
     return buildTcp(probe, packet);
 }
 
+/*
+ * @brief   Create a send-only socket that lets us build both TCP and UDP packets with the header included.
+ * @param   Void
+ *
+ * @return  A file descriptor of the created socket.
+ */
 int openRawSocket(void)
 {
     int one = 1;
-    int sock = socket(AF_INET, SOCK_RAW, IPPROTO_RAW);
+    int skt = socket(AF_INET, SOCK_RAW, IPPROTO_RAW);
 
-    if(sock < 0) {
+    if(skt < 0) {
         fprintf(stderr, "[ft_nmap] raw socket: %s (run as root)\n", strerror(errno));
         return -1;
     }
-    if(setsockopt(sock, IPPROTO_IP, IP_HDRINCL, &one, sizeof(one)) != 0) {
+
+    if(setsockopt(skt, IPPROTO_IP, IP_HDRINCL, &one, sizeof(one)) != 0) {
         fprintf(stderr, "[ft_nmap] IP_HDRINCL: %s\n", strerror(errno));
-        close(sock);
+        close(skt);
         return -1;
     }
-    return sock;
+    return skt;
 }
 
-int sendProbe(int sock, const Probe* probe)
+int sendProbe(int skt, const Probe* probe)
 {
     uint8_t packet[PROBE_MAX_SIZE];
     struct sockaddr_in dst;
@@ -110,9 +121,10 @@ int sendProbe(int sock, const Probe* probe)
     memset(&dst, 0, sizeof(dst));
     dst.sin_family = AF_INET;
     dst.sin_addr = probe->dst; /* the kernel routes on this; the port is ignored */
-    if(sendto(sock, packet, len, 0, (struct sockaddr*)&dst, sizeof(dst)) < 0) {
+    if(sendto(skt, packet, len, 0, (struct sockaddr*)&dst, sizeof(dst)) < 0) {
         fprintf(stderr, "[ft_nmap] sendto: %s\n", strerror(errno));
         return -1;
     }
+
     return 0;
 }

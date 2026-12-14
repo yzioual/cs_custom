@@ -5,63 +5,7 @@
 
 #include "ft_nmap.h"
 
-void printHelp(void)
-{
-    printf("Help Screen\n"
-           "ft_nmap [OPTIONS]\n"
-           " --help           Print this help screen\n"
-           " --ports          ports to scan (eg: 1-10 or 1,2,3 or 1,5-15)\n"
-           " --ip             ip addresses to scan in dot format\n"
-           " --file           File name containing IP addresses to scan\n"
-           " --speedup        [250 max] number of parallel threads to use\n"
-           " --scan           SYN/NULL/FIN/XMAS/ACK/UDP\n"
-           "Bonus:\n"
-           " --timeout MS     reply timeout of a batch in ms (1-60000, default 700)\n"
-           " --ttl N          TTL of the packets we send (1-255, default 64)\n"
-           " --source-ip IP   spoof the source address (replies go to IP, not to us)\n"
-           " --dns            show the reverse DNS name of each target\n"
-           " --os             guess the target's OS from the TTL of its replies\n");
-}
-
-void printConfig(const Options* options, const Target* target)
-{
-    char source[INET_ADDRSTRLEN];
-
-    printf("Scan Configurations\n");
-    printf("Target Ip-Address : %s", target->ip);
-    if(strcmp(target->name, target->ip) != 0)
-        printf(" (%s)", target->name);
-    printf("\nNo of Ports to scan : %d\n", options->portCount);
-    printf("Scans to be performed :");
-    for(int s = 0; s < SCAN_COUNT; s++)
-        if(options->scans[s])
-            printf(" %s", scanName(s));
-    printf("\nNo of threads : %d\n", options->speedup);
-    if(options->timeout != DEFAULT_TIMEOUT)
-        printf("Timeout : %d ms\n", options->timeout);
-    if(options->ttl != DEFAULT_TTL)
-        printf("TTL : %d\n", options->ttl);
-    if(options->spoof) {
-        inet_ntop(AF_INET, &options->sourceIp, source, sizeof(source));
-        printf("Spoofed source : %s\n", source);
-    }
-}
-
-const char* stateName(PortState state)
-{
-    static const char* names[] = {
-        [STATE_UNKNOWN] = "Unknown",
-        [STATE_OPEN] = "Open",
-        [STATE_CLOSED] = "Closed",
-        [STATE_FILTERED] = "Filtered",
-        [STATE_OPEN_FILTERED] = "Open|Filtered",
-        [STATE_UNFILTERED] = "Unfiltered",
-    };
-
-    if(state < STATE_UNKNOWN || state > STATE_UNFILTERED)
-        return "Unknown";
-    return names[state];
-}
+/* ---- private API ---- */
 
 #define RESULTS_WIDTH 40
 #define TABLE_WIDTH (8 + 1 + 28 + 1 + RESULTS_WIDTH + 1 + 13)
@@ -184,6 +128,8 @@ static void printOsGuess(const Options* options, const PortResult* results)
         initial - ttl);
 }
 
+/* ---- public API ---- */
+
 void printResults(const Options* options, const Target* target, const PortResult* results)
 {
     char host[NI_MAXHOST];
@@ -199,4 +145,62 @@ void printResults(const Options* options, const Target* target, const PortResult
     printf("\nClosed/Filtered/Unfiltered ports:\n");
     if(printTable(options, results, false) == 0)
         printf("None\n");
+}
+
+void printHelp(void)
+{
+    printf("Help Screen\n"
+           "ft_nmap [OPTIONS]\n"
+           " --help           Print this help screen\n"
+           " --ports          ports to scan (eg: 1-10 or 1,2,3 or 1,5-15)\n"
+           " --ip             ip addresses to scan in dot format\n"
+           " --file           File name containing IP addresses to scan\n"
+           " --speedup        [250 max] number of parallel threads to use\n"
+           " --scan           SYN/NULL/FIN/XMAS/ACK/UDP\n"
+           "Bonus:\n"
+           " --timeout MS     reply timeout of a batch in ms (1-60000, default 700)\n"
+           " --ttl N          TTL of the packets we send (1-255, default 64)\n"
+           " --source-ip IP   spoof the source address (replies go to IP, not to us)\n"
+           " --dns            show the reverse DNS name of each target\n"
+           " --os             guess the target's OS from the TTL of its replies\n");
+}
+
+void printConfig(const Options* options, const Target* target)
+{
+    char source[INET_ADDRSTRLEN];
+
+    printf("Scan Configurations\n");
+    printf("Target Ip-Address : %s", target->ip);
+    if(strcmp(target->name, target->ip) != 0)
+        printf(" (%s)", target->name);
+    printf("\nNo of Ports to scan : %d\n", options->portCount);
+    printf("Scans to be performed :");
+    for(int s = 0; s < SCAN_COUNT; s++)
+        if(options->scans[s])
+            printf(" %s", scanName(s));
+    printf("\nNo of threads : %d\n", options->speedup);
+    if(options->timeout != DEFAULT_TIMEOUT)
+        printf("Timeout : %d ms\n", options->timeout);
+    if(options->ttl != DEFAULT_TTL)
+        printf("TTL : %d\n", options->ttl);
+    if(options->spoof) {
+        inet_ntop(AF_INET, &options->sourceIp, source, sizeof(source));
+        printf("Spoofed source : %s\n", source);
+    }
+}
+
+const char* stateName(PortState state)
+{
+    static const char* names[] = {
+        [STATE_UNKNOWN] = "Unknown",
+        [STATE_OPEN] = "Open",
+        [STATE_CLOSED] = "Closed",
+        [STATE_FILTERED] = "Filtered",
+        [STATE_OPEN_FILTERED] = "Open|Filtered",
+        [STATE_UNFILTERED] = "Unfiltered",
+    };
+
+    if(state < STATE_UNKNOWN || state > STATE_UNFILTERED)
+        return "Unknown";
+    return names[state];
 }
