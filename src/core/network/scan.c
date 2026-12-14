@@ -188,7 +188,7 @@ static int getNumBatches(ScanJob* job)
  * @param   batches  The number of batches (getNumBatches()).
  * @return  The number of threads to create; 0 means the main thread does the work.
  */
-static int getNumBatchesNeeded(ScanJob* job, int batches)
+static int getThreadCount(ScanJob* job, int batches)
 {
     return (job->options->speedup < batches ? job->options->speedup : batches);
 }
@@ -208,7 +208,7 @@ static void runWorkers(ScanJob* job)
 {
     pthread_t threads[MAX_SPEEDUP];
     int batches = getNumBatches(job);
-    int wanted = getNumBatchesNeeded(job, batches);
+    int wanted = getThreadCount(job, batches);
     int created = 0;
     int err = 0;
 
