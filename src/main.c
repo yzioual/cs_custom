@@ -6,12 +6,15 @@
 #include "ft_nmap.h"
 
 /**
- * @brief Resolve, scan, and print per target.
+ * @brief Resolve, scan and print ONE target.
  *
- * @param sock      The file descriptor to use to send packets.
- * @param options   Global options instance that contain all the user input.
- * @param input     Current target. Look at the caller (while loop) in main().
- * @return          A non-zero if the pipeline failed and a zero otherwise.
+ *        The results table is allocated per target (calloc: every state starts as
+ *        STATE_UNKNOWN) and freed whether the scan worked or not.
+ *
+ * @param skt       The raw socket, opened once in main() and shared by every target.
+ * @param options   The parsed options (main()'s local struct, read-only here).
+ * @param input     One target as the user gave it: an IPv4 address or a hostname.
+ * @return          0 on success, -1 if the target could not be resolved or scanned.
  */
 static int runPipeline(int skt, const Options* options, const char* input)
 {
@@ -42,10 +45,19 @@ static int runPipeline(int skt, const Options* options, const char* input)
     return ret;
 }
 
+/**
+ * @brief Parse the arguments, open the raw socket once, then scan every target in turn.
+ *
+ *        The socket is opened AFTER parsing, so --help and argument errors work without
+ *        root. A target that fails does not stop the others.
+ *
+ * @return 0 if help was shown or every target was scanned; 1 for bad arguments,
+ *         no root, or a target that failed.
+ */
 int main(int ac, char** av)
 {
     Options options;
-    int socket;
+    int skt;
     int status = 0;
 
     initOptions(&options);
@@ -55,8 +67,8 @@ int main(int ac, char** av)
         return (parsingResult == -1);
     }
 
-    socket = openRawSocket();
-    if(socket < 0) {
+    skt = openRawSocket();
+    if(skt < 0) {
         freeOptions(&options);
         return 1;
     }
@@ -67,11 +79,11 @@ int main(int ac, char** av)
             printf("\n");
         }
 
-        if(runPipeline(socket, &options, options.targets[i]) != 0)
+        if(runPipeline(skt, &options, options.targets[i]) != 0)
             status = 1;
     }
 
-    close(socket);
+    close(skt);
     freeOptions(&options);
     return status;
 }

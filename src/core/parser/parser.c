@@ -1,11 +1,7 @@
 /**
- * @file    scan.c
- * @brief   Batch-based port scanner with parallel workers.
- *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * @file    parser.c
+ * @brief   Command-line parsing: walks argv, fills Options, reads the targets of --file.
+ *          The --ports and --scan values are parsed in ports.c and scans.c.
  */
 
 #include "ft_nmap.h"

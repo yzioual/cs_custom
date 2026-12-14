@@ -1,11 +1,7 @@
 /**
- * @file    scan.c
- * @brief   Batch-based port scanner with parallel workers.
- *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * @file    classify.c
+ * @brief   Turn the reply to one probe (or its absence) into a port state, following nmap's rules.
+ *          Pure functions: no network, easy to test with hand-made Replies.
  */
 
 #include "ft_nmap.h"
@@ -52,11 +48,14 @@ static PortState classifyIcmp(ScanType scan, uint8_t type, uint8_t code)
     return STATE_FILTERED;
 }
 
-/*
- * @brief   Determines what is the state of the port using ScanType and Reply we captured.
+/**
+ * @brief   Determines the state of the port from the scan we sent and the Reply we captured.
  *
- * @param   ScanType that we sent with the probe.
- * @param   Captured Reply instance.
+ *          No reply is a result too: Filtered for SYN/ACK, Open|Filtered for NULL/FIN/XMAS/UDP.
+ *
+ * @param   scan   The scan type of the probe.
+ * @param   reply  What came back for it (reply->received is false if nothing did).
+ * @return  The port state for this scan; STATE_UNKNOWN for a reply that makes no sense.
  */
 PortState classify(ScanType scan, const Reply* reply)
 {

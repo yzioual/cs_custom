@@ -1,11 +1,7 @@
 /**
- * @file    scan.c
- * @brief   Batch-based port scanner with parallel workers.
- *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * @file    resolve.c
+ * @brief   Target resolution: hostname or IPv4 -> address, the local source address the kernel
+ *          would use to reach it, and reverse DNS for --dns.
  */
 
 #include "ft_nmap.h"

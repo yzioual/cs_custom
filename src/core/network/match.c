@@ -1,8 +1,7 @@
 /**
- * @file    matche.c
- * @brief   Reply matching.
- *
- *
+ * @file    match.c
+ * @brief   Reply matching: which captured packet answers which probe, and the wait loop
+ *          that collects the replies of one batch (early exit when all probes are answered).
  */
 
 #include "ft_nmap.h"

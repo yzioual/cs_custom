@@ -1,11 +1,7 @@
 /**
- * @file    scan.c
- * @brief   Batch-based port scanner with parallel workers.
- *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * @file    capture.c
+ * @brief   Packet capture with libpcap: open a filtered handle, wait for packets,
+ *          decode a captured frame into a Packet.
  */
 
 #include "ft_nmap.h"

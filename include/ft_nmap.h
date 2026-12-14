@@ -24,8 +24,8 @@
 #include <unistd.h> /* close */
 
 /************** Defaults **************/
-#define MAX_PORTS 1024 /* Max Number ports per scan */
-#define MAX_PORT_NUMBER 65535 /* Total number of available port under Linux */
+#define MAX_PORTS 1024 /* at most 1024 ports per scan (subject rule) */
+#define MAX_PORT_NUMBER 65535 /* highest port number: ports are 16-bit in TCP and UDP */
 #define DEFAULT_PORT_FIRST 1
 #define DEFAULT_PORT_LAST 1024
 #define MAX_SPEEDUP 250
@@ -33,7 +33,7 @@
 #define DEFAULT_TIMEOUT 700 /* ms to wait for the replies of one batch */
 #define MAX_TIMEOUT 60000
 #define DEFAULT_TTL 64
-#define SRC_PORT_BASE 40000 /* our probes leave from 40000 + scan type */
+#define SRC_PORT_BASE 40000 /* probes leave from 40000 + scan type: tells apart the 6 scans of one port */
 #define BATCH_PORTS 16 /* ports sent together, then one wait for all their replies */
 
 /* Data Structs */

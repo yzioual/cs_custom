@@ -1,6 +1,8 @@
 /**
  * @file    display.c
- * @brief   Print result, or erorrs as well as the help menu.
+ * @brief   Everything printed on stdout: help screen, scan configuration, results tables
+ *          (service names, one conclusion per port, --dns and --os lines).
+ *          Errors are not printed here: each function prints its own on stderr.
  */
 
 #include "ft_nmap.h"

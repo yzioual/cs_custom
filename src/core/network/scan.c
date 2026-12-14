@@ -2,16 +2,23 @@
  * @file    scan.c
  * @brief   Batch-based port scanner with parallel workers.
  *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * Ports are scanned in batches of BATCH_PORTS. min(speedup, batches) workers each
+ * own a pcap handle and claim batches from a shared counter until none is left
+ * (with speedup 0, the main thread is the only worker). All workers see every
+ * reply; each keeps only those matching its own probes.
  */
 
 #include "ft_nmap.h"
 
 /* --- private API --- */
 
+/*
+ * Shared by every worker of one target. The mutex guards three things only:
+ * nextBatch, the opening of each pcap handle, and the progress dots.
+ * Not the socket (each sendto() is one system call) and not results (each
+ * batch writes only its own rows). It lives on scanTarget()'s stack: safe
+ * because scanTarget() joins every thread before returning.
+ */
 typedef struct {
     int skt;
     const Options* options;
@@ -21,7 +28,11 @@ typedef struct {
     pthread_mutex_t lock;
 } ScanJob;
 
-/* Ports [first, first + count) x selected scans -> probes. Returns how many. */
+/*
+ * Ports [first, first + count) x selected scans -> probes. Returns how many.
+ * Order: every selected scan of one port, then the next port. scanBatch()
+ * relies on it to find a probe's row: first + i / perPort.
+ */
 static int buildBatch(const ScanJob* job, int first, int count, Probe* probes)
 {
     int n = 0;
@@ -43,10 +54,19 @@ static int buildBatch(const ScanJob* job, int first, int count, Probe* probes)
     return n;
 }
 
-/*
- * @brief   Send a whole batch, wait once for all its reples, store the verdicts.
+/**
+ * @brief   Send every probe of one batch, wait once for all their replies, store the verdicts.
  *
- * @param   Job, Capture handle, first, ad count
+ *          Probes go out on the shared raw socket without a lock: each sendto() is one
+ *          system call that hands one whole packet to the kernel. The wait ends when every
+ *          probe is answered or the timeout runs out. A probe that could not be sent, or a
+ *          batch whose capture failed, is marked STATE_UNKNOWN: we never really asked, so
+ *          calling the silence "Filtered" would be a lie.
+ *
+ * @param   job      The shared scan job (options, target, results table).
+ * @param   capture  This worker's pcap handle, already open BEFORE the first send.
+ * @param   first    Index in options->ports of the batch's first port.
+ * @param   count    Number of ports in the batch (BATCH_PORTS, fewer for the last one).
  * @return  Nothing.
  */
 static void scanBatch(ScanJob* job, pcap_t* capture, int first, int count)
@@ -76,12 +96,17 @@ static void scanBatch(ScanJob* job, pcap_t* capture, int first, int count)
     }
 }
 
-/*
- * @brief
+/**
+ * @brief   Claim the next batch of ports, if any is left.
  *
- * @param
- * @return
- * */
+ *          Reading nextBatch and moving it forward happen under the mutex, so two
+ *          workers can never claim the same batch.
+ *
+ * @param   job    The shared scan job.
+ * @param   first  Out: index in options->ports of the claimed batch's first port.
+ * @param   count  Out: number of ports in it (BATCH_PORTS, fewer for the last batch).
+ * @return  true if a batch was claimed, false when every batch is already taken.
+ */
 static bool takeBatch(ScanJob* job, int* first, int* count)
 {
     pthread_mutex_lock(&job->lock);
@@ -103,13 +128,19 @@ static bool takeBatch(ScanJob* job, int* first, int* count)
     return true;
 }
 
-/*
- * @brief   Takes in a job and runs it done, each worker thread is attributed a batch.
- *          One worker thread has a one pcap handle, then batches until none is left.
- *          Every handle sees every reply; each worker keeps only those matching its probes.
+/**
+ * @brief   Thread body: open one pcap handle, then claim and scan batches until none is left.
  *
- * @param   arg
- * @return  Nothing.
+ *          Batches are not assigned in advance: a worker pulls the next one when it is done,
+ *          so a worker that gets fast batches (every port answers) simply does more of them.
+ *          The capture is opened once, BEFORE the first send, and kept for every batch:
+ *          replies can arrive within microseconds, and pcap only sees packets that arrive
+ *          after it is open. Every handle sees every reply; matching keeps only this
+ *          worker's own. If the capture cannot be opened, the worker leaves and the others
+ *          take its share. With speedup 0, the main thread calls this function directly.
+ *
+ * @param   arg  The ScanJob, shared by every worker.
+ * @return  NULL (the signature pthread_create expects).
  */
 static void* worker(void* arg)
 {
@@ -138,37 +169,40 @@ static void* worker(void* arg)
     return NULL;
 }
 
-/*
+/**
+ * @brief   Number of batches: portCount / BATCH_PORTS, rounded up (50 ports -> 4 batches).
  *
- * @brief   A helper function for runWorkers()
- *
- * @param   job
- * @return  Integer; the number of batches
- * */
+ * @param   job  The shared scan job.
+ * @return  The number of batches.
+ */
 static int getNumBatches(ScanJob* job)
 {
     return (job->options->portCount + BATCH_PORTS - 1) / BATCH_PORTS;
 }
 
-/*
+/**
+ * @brief   Number of THREADS to start (not batches): min(speedup, batches).
+ *          A thread beyond the number of batches would have nothing to do.
  *
- * @brief   A helper function for runWorkers()
- *
- * @param   job
- * @return  Integer; the number of batches
- * */
+ * @param   job      The shared scan job.
+ * @param   batches  The number of batches (getNumBatches()).
+ * @return  The number of threads to create; 0 means the main thread does the work.
+ */
 static int getNumBatchesNeeded(ScanJob* job, int batches)
 {
     return (job->options->speedup < batches ? job->options->speedup : batches);
 }
 
-/*
- * @brief   Creates a number of batches needed. This depends on the number of ports that need to be scanned, and then
- *          creates the number of threads that correspond to the number of batches.
- *          We need a thread for each batch. A batch can handle 16 ports.
+/**
+ * @brief   Start the worker threads, then wait for every one of them.
  *
- * @param   ScanJob; a structure that holds details like scan types, target, a nested structure holding the results, and a mutex lock.
- * @return  Nothing.
+ *          Starts min(speedup, batches) threads, NOT one per batch: the threads share the
+ *          batches through takeBatch(). With speedup 0, or if no thread could be created,
+ *          the main thread runs worker() itself. If only some threads could be created,
+ *          the scan goes on with those.
+ *
+ * @param   job  The shared scan job: options, target, results table, batch counter, mutex.
+ * @return  Nothing. Returns only after every thread has been joined.
  */
 static void runWorkers(ScanJob* job)
 {
@@ -198,6 +232,18 @@ static void runWorkers(ScanJob* job)
 
 /* --- public API --- */
 
+/**
+ * @brief   Scan every selected port of one target with every selected scan.
+ *
+ *          Fills results[i].port, prints "Scanning..", one dot per batch and the scan time
+ *          (time of runWorkers() only: DNS and printing are not counted).
+ *
+ * @param   skt      The raw socket, shared by every worker.
+ * @param   options  The parsed options.
+ * @param   target   The resolved target.
+ * @param   results  options->portCount zeroed rows (calloc), filled here.
+ * @return  0, or -1 if batches were left unscanned (no worker could open a capture).
+ */
 int scanTarget(
     int skt,
     const Options* options,

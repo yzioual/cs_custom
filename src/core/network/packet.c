@@ -1,11 +1,6 @@
 /**
- * @file    scan.c
- * @brief   Batch-based port scanner with parallel workers.
- *
- *
- * Each worker owns a pcap handle and claims port batches from a shared
- * counter. All workers see every reply; each keeps only those matching
- * its own probes.
+ * @file    packet.c
+ * @brief   Build raw IPv4 + TCP/UDP probe packets and send them on the raw socket.
  */
 
 #include "ft_nmap.h"
@@ -88,11 +83,15 @@ size_t buildProbe(const Probe* probe, uint8_t* packet)
     return buildTcp(probe, packet);
 }
 
-/*
- * @brief   Create a send-only socket that lets us build both TCP and UDP packets with the header included.
- * @param   Void
+/**
+ * @brief   Create the raw socket every probe is sent on (opened once, shared by all threads).
  *
- * @return  A file descriptor of the created socket.
+ *          IPPROTO_RAW + IP_HDRINCL: we write the whole IP header ourselves, so one socket
+ *          sends both TCP and UDP probes, to any destination. It is send-only: an IPPROTO_RAW
+ *          socket never receives anything; replies are read with pcap.
+ *          Needs root (CAP_NET_RAW).
+ *
+ * @return  The socket's file descriptor, or -1 on error (message already printed).
  */
 int openRawSocket(void)
 {
