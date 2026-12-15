@@ -18,31 +18,31 @@
  */
 static int runPipeline(int skt, const Options* options, const char* input)
 {
-    Target target;
-    PortResult* results;
-    int ret;
+	Target target;
+	PortResult* results;
+	int ret;
 
-    if(resolveTarget(input, &target) != 0) {
-        return -1;
-    }
+	if(resolveTarget(input, &target) != 0) {
+		return -1;
+	}
 
-    if(options->spoof) {
-        target.source = options->sourceIp;
-    }
+	if(options->spoof) {
+		target.source = options->sourceIp;
+	}
 
-    results = calloc((size_t)options->portCount, sizeof(*results));
-    if(results == NULL) {
-        return (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1);
-    }
+	results = calloc((size_t)options->portCount, sizeof(*results));
+	if(results == NULL) {
+		return (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1);
+	}
 
-    printConfig(options, &target);
-    ret = scanTarget(skt, options, &target, results);
-    if(ret == 0) {
-        printResults(options, &target, results);
-    }
+	printConfig(options, &target);
+	ret = scanTarget(skt, options, &target, results);
+	if(ret == 0) {
+		printResults(options, &target, results);
+	}
 
-    free(results);
-    return ret;
+	free(results);
+	return ret;
 }
 
 /**
@@ -56,34 +56,34 @@ static int runPipeline(int skt, const Options* options, const char* input)
  */
 int main(int ac, char** av)
 {
-    Options options;
-    int skt;
-    int status = 0;
+	Options options;
+	int skt;
+	int status = 0;
 
-    initOptions(&options);
-    int parsingResult = parser(ac, av, &options);
-    if(parsingResult != 0) {
-        freeOptions(&options);
-        return (parsingResult == -1);
-    }
+	initOptions(&options);
+	int parsingResult = parser(ac, av, &options);
+	if(parsingResult != 0) {
+		freeOptions(&options);
+		return (parsingResult == -1);
+	}
 
-    skt = openRawSocket();
-    if(skt < 0) {
-        freeOptions(&options);
-        return 1;
-    }
+	skt = openRawSocket();
+	if(skt < 0) {
+		freeOptions(&options);
+		return 1;
+	}
 
-    int i = -1;
-    while(++i < options.targetCount) {
-        if(i > 0) {
-            printf("\n");
-        }
+	for(int i = 0; i < options.targetCount; i++) {
+		if(i > 0) {
+			printf("\n");
+		}
 
-        if(runPipeline(skt, &options, options.targets[i]) != 0)
-            status = 1;
-    }
+		if(runPipeline(skt, &options, options.targets[i]) != 0) {
+			status = 1;
+		}
+	}
 
-    close(skt);
-    freeOptions(&options);
-    return status;
+	close(skt);
+	freeOptions(&options);
+	return status;
 }

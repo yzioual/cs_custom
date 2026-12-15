@@ -16,6 +16,7 @@ AllowShortIfStatementsOnASingleLine: false
 IndentCaseLabels: false
 SortIncludes: true
 ReflowComments: true
-UseTab: Never
-TabWidth: 8
+UseTab: ForContinuationAndIndentation
+TabWidth: 4
 ContinuationIndentWidth: 4
+InsertBraces: true

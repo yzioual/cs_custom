@@ -16,16 +16,15 @@
  */
 void freeOptions(Options* options)
 {
-    if(options == NULL) {
-        fprintf(stderr, "[ft_nmap] options structure is null, there is nothing to free.");
-        return;
-    }
+	if(options == NULL) {
+		fprintf(stderr, "[ft_nmap] options structure is null, there is nothing to free.");
+		return;
+	}
 
-    int i = -1;
-    while(++i < options->targetCount) {
-        free(options->targets[i]);
-    }
-    free(options->targets);
+	for(int i = 0; i < options->targetCount; i++) {
+		free(options->targets[i]);
+	}
+	free(options->targets);
 }
 
 /**
@@ -40,8 +39,8 @@ void freeOptions(Options* options)
  */
 void initOptions(Options* options)
 {
-    memset(options, 0, sizeof(*options));
-    options->speedup = DEFAULT_SPEEDUP;
-    options->timeout = DEFAULT_TIMEOUT;
-    options->ttl = DEFAULT_TTL;
+	memset(options, 0, sizeof(*options));
+	options->speedup = DEFAULT_SPEEDUP;
+	options->timeout = DEFAULT_TIMEOUT;
+	options->ttl = DEFAULT_TTL;
 }

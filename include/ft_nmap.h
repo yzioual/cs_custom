@@ -23,7 +23,7 @@
 #include <sys/time.h> /* gettimeofday */
 #include <unistd.h> /* close */
 
-/************** Defaults **************/
+/************** Global Defaults **************/
 #define MAX_PORTS 1024 /* at most 1024 ports per scan (subject rule) */
 #define MAX_PORT_NUMBER 65535 /* highest port number: ports are 16-bit in TCP and UDP */
 #define DEFAULT_PORT_FIRST 1
@@ -38,91 +38,91 @@
 
 /* Data Structs */
 typedef enum {
-    SCAN_SYN,
-    SCAN_NULL,
-    SCAN_FIN,
-    SCAN_XMAS,
-    SCAN_ACK,
-    SCAN_UDP,
-    SCAN_COUNT,
+	SCAN_SYN,
+	SCAN_NULL,
+	SCAN_FIN,
+	SCAN_XMAS,
+	SCAN_ACK,
+	SCAN_UDP,
+	SCAN_COUNT,
 } ScanType;
 
 typedef struct {
-    char** targets;
-    int targetCount;
-    int ports[MAX_PORTS];
-    int portCount;
-    bool scans[SCAN_COUNT];
-    int speedup;
-    int timeout;
-    int ttl;
-    bool spoof;
-    struct in_addr sourceIp;
-    bool dns;
-    bool os;
+	char** targets;
+	int targetCount;
+	int ports[MAX_PORTS];
+	int portCount;
+	bool scans[SCAN_COUNT];
+	int speedup;
+	int timeout;
+	int ttl;
+	bool spoof;
+	struct in_addr sourceIp;
+	bool dns;
+	bool os;
 } Options;
 
 typedef enum {
-    STATE_UNKNOWN,
-    STATE_OPEN,
-    STATE_CLOSED,
-    STATE_FILTERED,
-    STATE_OPEN_FILTERED,
-    STATE_UNFILTERED,
+	STATE_UNKNOWN,
+	STATE_OPEN,
+	STATE_CLOSED,
+	STATE_FILTERED,
+	STATE_OPEN_FILTERED,
+	STATE_UNFILTERED,
 } PortState;
 
 typedef struct {
-    bool received;
-    uint8_t protocol;
-    uint8_t tcpFlags;
-    uint8_t icmpType;
-    uint8_t icmpCode;
-    uint8_t ttl;
+	bool received;
+	uint8_t protocol;
+	uint8_t tcpFlags;
+	uint8_t icmpType;
+	uint8_t icmpCode;
+	uint8_t ttl;
 } Reply;
 
 typedef struct {
-    int port;
-    PortState states[SCAN_COUNT];
-    uint8_t ttl;
+	int port;
+	PortState states[SCAN_COUNT];
+	uint8_t ttl;
 } PortResult;
 
 /************** Network-related defs **************/
 typedef struct {
-    char name[256];
-    char ip[INET_ADDRSTRLEN];
-    struct in_addr addr;
-    struct in_addr source;
+	char name[256];
+	char ip[INET_ADDRSTRLEN];
+	struct in_addr addr;
+	struct in_addr source;
 } Target;
 
 typedef struct {
-    ScanType scan;
-    struct in_addr src;
-    struct in_addr dst;
-    uint16_t srcPort;
-    uint16_t dstPort;
-    uint8_t ttl;
+	ScanType scan;
+	struct in_addr src;
+	struct in_addr dst;
+	uint16_t srcPort;
+	uint16_t dstPort;
+	uint8_t ttl;
 } Probe;
 
 #define PROBE_MAX_SIZE (sizeof(struct iphdr) + sizeof(struct tcphdr)) /* 40 bytes */
 
 /*
-** One captured packet, decoded. For an ICMP error, the "inner" fields
-** describe OUR probe that the error is about (ICMP quotes it back).
-*/
+ * One captured packet, decoded. For an ICMP error, the "inner" fields
+ * describe OUR probe that the error is about (ICMP quotes it back).
+ */
 typedef struct {
-    uint8_t protocol; /* IPPROTO_TCP, IPPROTO_UDP or IPPROTO_ICMP */
-    struct in_addr src;
-    struct in_addr dst;
-    uint8_t ttl;
-    uint16_t srcPort; /* TCP/UDP only, host order */
-    uint16_t dstPort;
-    uint8_t tcpFlags;
-    uint8_t icmpType;
-    uint8_t icmpCode;
-    uint8_t innerProtocol; /* ICMP errors only: the quoted probe */
-    uint16_t innerSrcPort;
-    uint16_t innerDstPort;
-    struct in_addr innerDst; /* where the quoted probe was going */
+	uint8_t protocol; /* IPPROTO_TCP, IPPROTO_UDP or IPPROTO_ICMP */
+	struct in_addr src;
+	struct in_addr dst;
+	uint8_t ttl;
+	uint16_t srcPort; /* TCP/UDP only, host order */
+	uint16_t dstPort;
+	uint8_t tcpFlags;
+	uint8_t icmpType;
+	uint8_t icmpCode;
+	uint8_t innerProtocol; /* ICMP errors only: the quoted probe */
+	uint16_t innerSrcPort;
+	uint16_t innerDstPort;
+	struct in_addr innerDst; /* where the quoted probe was going */
 } Packet;
 
 #define CAPTURE_SNAPLEN 256 /* bytes kept per packet: headers are enough */
@@ -140,7 +140,7 @@ int resolveTarget(const char* input, Target* target);
 PortState classify(ScanType scan, const Reply* reply);
 uint16_t checksum(const void* data, size_t len);
 uint16_t transportChecksum(struct in_addr src, struct in_addr dst, uint8_t protocol, const void* segment,
-    size_t len);
+	size_t len);
 size_t buildProbe(const Probe* probe, uint8_t* packet);
 int openRawSocket(void);
 int sendProbe(int sock, const Probe* probe);
