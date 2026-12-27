@@ -6,6 +6,8 @@
 
 #include "ft_nmap.h"
 
+#define PORT_SEPARATORS ", \t"
+
 /*
  * Reads one token: "80" (single port) or "1-10" (range).
  * Fills start and end. For a single port, start == end.
@@ -36,12 +38,12 @@ static int parseRange(char* token, int* start, int* end)
 }
 
 /*
- * Splits copy on ',' and ticks wanted[p] for every port asked for.
+ * Splits copy on commas and spaces, and ticks wanted[p] for every port asked for.
  * copy is modified by strtok: the caller owns it and frees it.
  */
 static int markPorts(char* copy, bool* wanted)
 {
-	char* token = strtok(copy, ",");
+	char* token = strtok(copy, PORT_SEPARATORS);
 	int start;
 	int end;
 
@@ -52,7 +54,7 @@ static int markPorts(char* copy, bool* wanted)
 		for(int p = start; p <= end; p++) {
 			wanted[p] = true;
 		}
-		token = strtok(NULL, ",");
+		token = strtok(NULL, PORT_SEPARATORS);
 	}
 	return 0;
 }
@@ -81,7 +83,7 @@ static int collectPorts(const bool* wanted, Options* options)
 	return 0;
 }
 
-/* arg is the text after --ports, e.g. "80,1-3,2". */
+/* arg is the text after --ports, e.g. "80,1-3,2". A second --ports adds to the first. */
 int parsePorts(const char* arg, Options* options)
 {
 	bool reservedPorts[MAX_PORT_NUMBER + 1] = { false };
@@ -89,7 +91,10 @@ int parsePorts(const char* arg, Options* options)
 	int ret;
 
 	if(copy == NULL) {
-		return -1;
+		return (fprintf(stderr, "[ft_nmap] strdup failed.\n"), -1);
+	}
+	for(int i = 0; i < options->portCount; i++) {
+		reservedPorts[options->ports[i]] = true;
 	}
 	ret = markPorts(copy, reservedPorts);
 	free(copy);

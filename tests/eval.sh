@@ -145,6 +145,10 @@ for syntax in "SYN,NULL" "SYN/NULL" "SYN+NULL" "SYN NULL" "syn --scan null"; do
     run_ft syntax --ip 127.0.0.1 --ports 80 --scan $syntax
     check "--scan $syntax: runs SYN and NULL" has "Scans to be performed : SYN NULL\$"
 done
+run_ft twoports --ip 127.0.0.1 --ports 80 --ports "81 82,82" --scan SYN
+check "--ports twice, spaces and commas: 3 ports" has "No of Ports to scan : 3\$"
+run_ft shorthelp -h
+check "-h: help screen, exit 0" bash -c "[ $RC -eq 0 ] && grep -q 'Help Screen' $OUT"
 run_ft help --help
 check "--help: help screen, exit 0" bash -c "[ $RC -eq 0 ] && grep -q 'Help Screen' $OUT"
 if command -v setpriv > /dev/null; then
@@ -253,6 +257,8 @@ negative speedup|--ip 127.0.0.1 --speedup -1
 unknown scan|--ip 127.0.0.1 --scan FOO
 lowercase scan is fine, unknown one is not|--ip 127.0.0.1 --scan syn,bad
 option without value|--ip
+option followed by another option|--ip --ports 80
+more than 1024 ports in two --ports|--ip 127.0.0.1 --ports 1-1000 --ports 2000-2024
 unknown option|--ip 127.0.0.1 --bogus
 no target|--ports 80
 empty file|--file $EMPTY

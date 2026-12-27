@@ -8,19 +8,6 @@
 
 #define FILE_SEPARATORS " \t\r\n,"
 
-#define OPT_HELP "--help"
-#define OPT_IP "--ip"
-#define OPT_SPEEDUP "--speedup"
-#define OPT_PORTS "--ports"
-#define OPT_SCAN "--scan"
-#define OPT_FILE "--file"
-#define OPT_PORT "--port"
-#define OPT_TIMEOUT "--timeout"
-#define OPT_TTL "--ttl"
-#define OPT_SOURCE_IP "--source-ip"
-#define OPT_DNS "--dns"
-#define OPT_OS "--os"
-
 static int addTarget(Options* options, const char* arg)
 {
 	char** tmp = realloc(options->targets, (options->targetCount + 1) * sizeof(char*));
@@ -128,28 +115,38 @@ static void applyDefaults(Options* options)
 	}
 }
 
-/* The value after option av[*i], or NULL (with an error) if there is none. */
+/* The value after option av[*i], or NULL (with an error) if there is none.
+ * "--ports -5" has a value (a wrong one), "--ip --ports 80" does not. */
 static const char* takeValue(int ac, char** av, int* i)
 {
-	if(*i + 1 >= ac) {
+	if(*i + 1 >= ac || strncmp(av[*i + 1], "--", 2) == 0) {
 		fprintf(stderr, "[ft_nmap] %s needs a value\n", av[*i]);
 		return NULL;
 	}
 	return av[++*i];
 }
 
-/* --scan takes every word up to the next option: "--scan SYN NULL" is "--scan SYN,NULL". */
-static int parseScanWords(const char* value, int ac, char** av, int* i, Options* options)
+static int parseIp(const char* value, Options* options)
 {
-	if(parseScans(value, options) != 0) {
-		return -1;
-	}
-	while(*i + 1 < ac && av[*i + 1][0] != '-') {
-		if(parseScans(av[++*i], options) != 0) {
-			return -1;
-		}
+	if(addTarget(options, value) != 0) {
+		return (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1);
 	}
 	return 0;
+}
+
+static int parseSpeedup(const char* value, Options* options)
+{
+	return parseInt(value, 0, MAX_SPEEDUP, &options->speedup);
+}
+
+static int parseTimeout(const char* value, Options* options)
+{
+	return parseInt(value, 1, MAX_TIMEOUT, &options->timeout);
+}
+
+static int parseTtl(const char* value, Options* options)
+{
+	return parseInt(value, 1, 255, &options->ttl);
 }
 
 static int parseSourceIp(const char* value, Options* options)
@@ -161,57 +158,64 @@ static int parseSourceIp(const char* value, Options* options)
 	return 0;
 }
 
+/* Every option that takes a value, and the function that reads it. */
+typedef struct {
+	const char* name;
+	int (*parse)(const char* value, Options* options);
+} ValueOption;
+
+static const ValueOption valueOptions[] = {
+	{ "--ip", parseIp },
+	{ "--file", parseFile },
+	{ "--ports", parsePorts },
+	{ "--port", parsePorts },
+	{ "--scan", parseScans },
+	{ "--speedup", parseSpeedup },
+	{ "--timeout", parseTimeout },
+	{ "--ttl", parseTtl },
+	{ "--source-ip", parseSourceIp },
+};
+
+static const ValueOption* findValueOption(const char* name)
+{
+	for(size_t i = 0; i < sizeof(valueOptions) / sizeof(valueOptions[0]); i++) {
+		if(strcmp(name, valueOptions[i].name) == 0) {
+			return &valueOptions[i];
+		}
+	}
+	return NULL;
+}
+
 /* One option at av[*i] (and its value). 0: ok, 1: --help, -1: error. */
 static int parseOption(int ac, char** av, int* i, Options* options)
 {
-	const char* opt = av[*i];
+	const char* name = av[*i];
+	const ValueOption* option;
 	const char* value;
 
-	if(strcmp(opt, OPT_HELP) == 0) {
+	if(strcmp(name, "--help") == 0 || strcmp(name, "-h") == 0) {
 		return (printHelp(), 1);
 	}
-	if(strcmp(opt, OPT_DNS) == 0) {
+	if(strcmp(name, "--dns") == 0) {
 		return (options->dns = true, 0);
 	}
-	if(strcmp(opt, OPT_OS) == 0) {
+	if(strcmp(name, "--os") == 0) {
 		return (options->os = true, 0);
 	}
-	if((strcmp(opt, OPT_PORTS) == 0 || strcmp(opt, OPT_PORT) == 0) && options->portCount != 0) {
-		return (fprintf(stderr, "[ft_nmap] only one --ports allowed, separate ranges with commas\n"), -1);
-	}
 
-	bool known = strcmp(opt, OPT_IP) == 0 || strcmp(opt, OPT_FILE) == 0 || strcmp(opt, OPT_SPEEDUP) == 0
-		|| strcmp(opt, OPT_PORTS) == 0 || strcmp(opt, OPT_PORT) == 0 || strcmp(opt, OPT_SCAN) == 0
-		|| strcmp(opt, OPT_TIMEOUT) == 0 || strcmp(opt, OPT_TTL) == 0 || strcmp(opt, OPT_SOURCE_IP) == 0;
-	if(!known) {
-		return (fprintf(stderr, "[ft_nmap] unknown option '%s' (see --help)\n", opt), -1);
+	if((option = findValueOption(name)) == NULL) {
+		return (fprintf(stderr, "[ft_nmap] unknown option '%s' (see --help)\n", name), -1);
 	}
-	if((value = takeValue(ac, av, i)) == NULL) {
+	if((value = takeValue(ac, av, i)) == NULL || option->parse(value, options) != 0) {
 		return -1;
 	}
-
-	if(strcmp(opt, OPT_IP) == 0) {
-		return (addTarget(options, value) == 0 ? 0 : (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1));
+	/* --scan takes every word up to the next option: "--scan SYN NULL" is "--scan SYN,NULL" */
+	while(option->parse == parseScans && *i + 1 < ac && av[*i + 1][0] != '-') {
+		if(parseScans(av[++*i], options) != 0) {
+			return -1;
+		}
 	}
-	if(strcmp(opt, OPT_FILE) == 0) {
-		return parseFile(value, options);
-	}
-	if(strcmp(opt, OPT_SPEEDUP) == 0) {
-		return parseInt(value, 0, MAX_SPEEDUP, &options->speedup);
-	}
-	if(strcmp(opt, OPT_PORTS) == 0 || strcmp(opt, OPT_PORT) == 0) {
-		return parsePorts(value, options);
-	}
-	if(strcmp(opt, OPT_SCAN) == 0) {
-		return parseScanWords(value, ac, av, i, options);
-	}
-	if(strcmp(opt, OPT_TIMEOUT) == 0) {
-		return parseInt(value, 1, MAX_TIMEOUT, &options->timeout);
-	}
-	if(strcmp(opt, OPT_TTL) == 0) {
-		return parseInt(value, 1, 255, &options->ttl);
-	}
-	return parseSourceIp(value, options);
+	return 0;
 }
 
 int parser(int ac, char** av, Options* options)

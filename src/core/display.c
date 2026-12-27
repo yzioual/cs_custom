@@ -198,7 +198,7 @@ void printHelp(void)
 {
 	printf("Help Screen\n"
 		   "ft_nmap [OPTIONS] --ip TARGET | --file FILE     (scanning needs root)\n"
-		   " --help           Print this help screen\n"
+		   " --help, -h       Print this help screen\n"
 		   " --ports PORTS    ports to scan (eg: 1-10 or 1,2,3 or 1,5-15), 1024 max, default 1-1024\n"
 		   " --ip TARGET      IPv4 address or hostname to scan\n"
 		   " --file FILE      file of IPv4 addresses and hostnames, separated by spaces, commas\n"
