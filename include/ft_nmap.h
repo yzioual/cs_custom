@@ -38,7 +38,7 @@
 #define UDP_RETRY_PORTS 16 /* no UDP retry above this: at one answer per second, 1024 ports take 17 min */
 #define DEFAULT_TTL 64
 #define SRC_PORT_BASE 40000 /* probes leave from 40000 + scan type: tells apart the 6 scans of one port */
-#define BATCH_PORTS 16 /* ports sent together, then one wait for all their replies */
+#define BATCH_PORTS 16 /* at most this many ports sent together, then one wait for all their replies */
 
 /* Data Structs */
 typedef enum {
@@ -131,6 +131,7 @@ typedef struct {
 
 #define CAPTURE_SNAPLEN 256 /* bytes kept per packet: headers are enough */
 #define CAPTURE_READ_TIMEOUT 10 /* ms, required by pcap; we wait with poll() instead */
+#define CAPTURE_BUFFER_SIZE (512 * 1024) /* bytes per handle: up to 250 are open at once */
 
 /************** Parsing **************/
 int parser(int ac, char** av, Options* options);

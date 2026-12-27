@@ -9,11 +9,31 @@
 #define MODE_ON 1 /* A switch to turn on a pcap mode */
 #define MODE_OFF 0 /* A switch to turn off a pcap mode */
 
+/*
+ * Compiles the filter and gives it to the handle. Before libpcap 1.8, pcap_compile()
+ * is not thread-safe: the lock covers this call only, because opening 250 handles one
+ * after the other takes longer than the scan.
+ */
+static int setFilter(pcap_t* handle, const char* filter)
+{
+	static pthread_mutex_t compileLock = PTHREAD_MUTEX_INITIALIZER;
+	struct bpf_program program;
+	int ret;
+
+	pthread_mutex_lock(&compileLock);
+	ret = pcap_compile(handle, &program, filter, 1, PCAP_NETMASK_UNKNOWN);
+	pthread_mutex_unlock(&compileLock);
+	if(ret == 0) {
+		ret = pcap_setfilter(handle, &program);
+		pcap_freecode(&program);
+	}
+	return ret;
+}
+
 pcap_t* openCapture(const Target* target)
 {
 	char errbuf[PCAP_ERRBUF_SIZE];
 	char filter[128];
-	struct bpf_program program;
 	pcap_t* handle = pcap_create("any", errbuf);
 
 	if(handle == NULL) {
@@ -21,6 +41,7 @@ pcap_t* openCapture(const Target* target)
 	}
 
 	if(pcap_set_snaplen(handle, CAPTURE_SNAPLEN) != 0
+		|| pcap_set_buffer_size(handle, CAPTURE_BUFFER_SIZE) != 0
 		|| pcap_set_promisc(handle, MODE_OFF) != 0
 		|| pcap_set_immediate_mode(handle, MODE_ON) != 0
 		|| pcap_set_timeout(handle, CAPTURE_READ_TIMEOUT) != 0
@@ -33,14 +54,11 @@ pcap_t* openCapture(const Target* target)
 	/* ICMP from anyone: a firewall on the way can reject us from ITS address */
 	snprintf(filter, sizeof(filter), "(src host %s and (tcp or udp)) or icmp", target->ip);
 
-	if(pcap_compile(handle, &program, filter, 1, PCAP_NETMASK_UNKNOWN) != 0
-		|| pcap_setfilter(handle, &program) != 0) {
+	if(setFilter(handle, filter) != 0) {
 		fprintf(stderr, "[ft_nmap] pcap filter '%s': %s\n", filter, pcap_geterr(handle));
 		pcap_close(handle);
 		return NULL;
 	}
-
-	pcap_freecode(&program);
 
 	if(pcap_setnonblock(handle, 1, errbuf) != 0) {
 		fprintf(stderr, "[ft_nmap] pcap_setnonblock: %s\n", errbuf);
