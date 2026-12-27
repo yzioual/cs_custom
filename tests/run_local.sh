@@ -11,7 +11,9 @@ for p in 22 80 443; do
     python3 -c "import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((\"127.0.0.1\", $p)); s.listen(); time.sleep(3600)" &
 done
 python3 -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((\"127.0.0.1\", 53))
-while True: d, a = s.recvfrom(512); s.sendto(b\"ok\", a)" &
+while True:
+    d, a = s.recvfrom(512)
+    if len(d) >= 12: s.sendto(b\"ok\", a)" & # like a real DNS server: no reply to an invalid request
 nft add table inet ft
 nft add chain inet ft in "{ type filter hook input priority 0; }"
 nft add rule inet ft in tcp dport { 24, 100-199 } drop

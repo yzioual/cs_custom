@@ -7,7 +7,6 @@
 #include "ft_nmap.h"
 
 #define PSEUDO_HEADER_SIZE 12
-#define MAX_SEGMENT_SIZE 64
 
 struct pseudoHeader {
 	uint32_t src;
@@ -45,10 +44,10 @@ uint16_t transportChecksum(
 	const void* segment,
 	size_t len)
 {
-	uint8_t buf[PSEUDO_HEADER_SIZE + MAX_SEGMENT_SIZE];
+	uint8_t buf[PSEUDO_HEADER_SIZE + SEGMENT_MAX_SIZE];
 	struct pseudoHeader pseudo;
 
-	if(len > MAX_SEGMENT_SIZE) {
+	if(len > SEGMENT_MAX_SIZE) {
 		return 0;
 	}
 	pseudo.src = src.s_addr;

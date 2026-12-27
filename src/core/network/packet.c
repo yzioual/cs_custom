@@ -7,6 +7,38 @@
 
 /* ---- private API ---- */
 
+/*
+ * A UDP service answers only a request it understands, so an empty datagram makes
+ * an open port look Open|Filtered. These are the smallest requests that get a reply.
+ */
+static const struct {
+	uint16_t port;
+	uint8_t len;
+	uint8_t data[UDP_PAYLOAD_MAX];
+} udpPayloads[] = {
+	/* DNS: one question, version.bind TXT CH */
+	{ 53, 30, "\x2a\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07version\x04"
+			  "bind\x00\x00\x10\x00\x03" },
+	/* NTP: version 4, client mode, clock not synchronized */
+	{ 123, 48, "\xe3" },
+	/* SNMPv3: engine discovery, needs no community name */
+	{ 161, 60, "\x30\x3a\x02\x01\x03\x30\x0f\x02\x02\x4a\x69\x02\x03\x00\xff\xe3\x04\x01\x04\x02"
+			   "\x01\x03\x04\x10\x30\x0e\x04\x00\x02\x01\x00\x02\x01\x00\x04\x00\x04\x00\x04\x00"
+			   "\x30\x12\x04\x00\x04\x00\xa0\x0c\x02\x02\x37\xf0\x02\x01\x00\x02\x01\x00\x30\x00" },
+};
+
+/* Copies the request for this port into payload. Returns its length, 0 if there is none. */
+static size_t fillUdpPayload(uint16_t port, uint8_t* payload)
+{
+	for(size_t i = 0; i < sizeof(udpPayloads) / sizeof(udpPayloads[0]); i++) {
+		if(udpPayloads[i].port == port) {
+			memcpy(payload, udpPayloads[i].data, udpPayloads[i].len);
+			return udpPayloads[i].len;
+		}
+	}
+	return 0;
+}
+
 static uint8_t tcpFlagsFor(ScanType scan)
 {
 	if(scan == SCAN_SYN) {
@@ -64,13 +96,14 @@ static size_t buildUdp(const Probe* probe, uint8_t* packet)
 {
 	struct iphdr* ip = (struct iphdr*)packet;
 	struct udphdr* udp = (struct udphdr*)(packet + sizeof(*ip));
-	size_t len = sizeof(*ip) + sizeof(*udp);
+	size_t udpLen = sizeof(*udp) + fillUdpPayload(probe->dstPort, (uint8_t*)(udp + 1));
+	size_t len = sizeof(*ip) + udpLen;
 
 	udp->uh_sport = htons(probe->srcPort);
 	udp->uh_dport = htons(probe->dstPort);
-	udp->uh_ulen = htons(sizeof(*udp));
+	udp->uh_ulen = htons((uint16_t)udpLen);
 	udp->uh_sum = 0;
-	udp->uh_sum = htons(transportChecksum(probe->src, probe->dst, IPPROTO_UDP, udp, sizeof(*udp)));
+	udp->uh_sum = htons(transportChecksum(probe->src, probe->dst, IPPROTO_UDP, udp, udpLen));
 	if(udp->uh_sum == 0) { /* 0 means "no checksum" in UDP: send 0xFFFF instead */
 		udp->uh_sum = 0xFFFF;
 	}

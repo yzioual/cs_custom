@@ -107,7 +107,9 @@ typedef struct {
 	uint8_t ttl;
 } Probe;
 
-#define PROBE_MAX_SIZE (sizeof(struct iphdr) + sizeof(struct tcphdr)) /* 40 bytes */
+#define UDP_PAYLOAD_MAX 64
+#define SEGMENT_MAX_SIZE (sizeof(struct udphdr) + UDP_PAYLOAD_MAX) /* larger than a TCP header */
+#define PROBE_MAX_SIZE (sizeof(struct iphdr) + SEGMENT_MAX_SIZE)
 
 /*
  * One captured packet, decoded. For an ICMP error, the "inner" fields
