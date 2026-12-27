@@ -174,8 +174,10 @@ int linkOffset(int datalink)
 		return 14;
 	case DLT_LINUX_SLL:
 		return 16;
+#ifdef DLT_LINUX_SLL2 /* libpcap 1.10 and later */
 	case DLT_LINUX_SLL2:
 		return 20;
+#endif
 	case DLT_NULL: /* BSD loopback */
 	case DLT_LOOP:
 		return 4;

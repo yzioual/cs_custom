@@ -20,7 +20,7 @@
 #include <poll.h> /* poll: waiting for captured packets */
 #include <pthread.h> /* --speedup threads */
 #include <sys/socket.h> /* socket, connect, getsockname */
-#include <sys/time.h> /* gettimeofday */
+#include <time.h> /* clock_gettime */
 #include <unistd.h> /* close */
 
 /************** Global Defaults **************/

@@ -1,5 +1,10 @@
 *.o
 
+# Build and test output
+/ft_nmap
+/build/
+/tests/logs/
+
 # Prerequisites
 *.d
 

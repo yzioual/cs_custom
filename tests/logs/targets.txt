@@ -1,3 +1,0 @@
-# ft_nmap targets: IPv4 and hostnames, one per line
-127.0.0.1
-localhost

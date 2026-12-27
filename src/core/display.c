@@ -12,23 +12,50 @@
 #define RESULTS_WIDTH 40
 #define TABLE_WIDTH (8 + 1 + 28 + 1 + RESULTS_WIDTH + 1 + 13)
 
-static const char* serviceName(const Options* options, int port)
+/*
+ * Some ports have two names (514: shell in TCP, syslog in UDP). The UDP one comes first
+ * when only UDP was scanned, or when UDP is what is open.
+ */
+static bool udpNameFirst(const Options* options, const PortResult* result)
 {
-	bool onlyUdp = options->scans[SCAN_UDP];
-	const char* first;
-	struct servent* service;
+	bool tcpScanned = false;
 
 	for(int s = 0; s < SCAN_UDP; s++) {
-		if(options->scans[s]) {
-			onlyUdp = false;
+		if(options->scans[s] && result->states[s] == STATE_OPEN) {
+			return false;
 		}
+		tcpScanned |= options->scans[s];
 	}
-	first = (onlyUdp ? "udp" : "tcp");
-	service = getservbyport(htons(port), first);
+	return !tcpScanned || result->states[SCAN_UDP] == STATE_OPEN;
+}
+
+static const char* serviceName(const Options* options, const PortResult* result)
+{
+	bool udpFirst = udpNameFirst(options, result);
+	struct servent* service = getservbyport(htons(result->port), udpFirst ? "udp" : "tcp");
+
 	if(service == NULL) {
-		service = getservbyport(htons(port), onlyUdp ? "tcp" : "udp");
+		service = getservbyport(htons(result->port), udpFirst ? "tcp" : "udp");
 	}
 	return (service ? service->s_name : "Unassigned");
+}
+
+/* options->ports is sorted and has no duplicates: ports in a row print as "5-7". */
+static void printPortRanges(const Options* options)
+{
+	const int* ports = options->ports;
+
+	for(int i = 0; i < options->portCount; i++) {
+		int start = i;
+
+		while(i + 1 < options->portCount && ports[i + 1] == ports[i] + 1) {
+			i++;
+		}
+		printf("%s%d", start == 0 ? "" : ",", ports[start]);
+		if(i > start) {
+			printf("-%d", ports[i]);
+		}
+	}
 }
 
 static PortState conclusion(const Options* options, const PortResult* result)
@@ -80,7 +107,7 @@ static void printPort(const Options* options, const PortResult* result, PortStat
 
 	for(int i = 0; i < n; i++) {
 		if(i == 0) {
-			printf("%-8d %-28.28s ", result->port, serviceName(options, result->port));
+			printf("%-8d %-28.28s ", result->port, serviceName(options, result));
 		} else {
 			printf("%-8s %-28s ", "", "");
 		}
@@ -197,16 +224,16 @@ void printConfig(const Options* options, const Target* target)
 		printf(" (%s)", target->name);
 	}
 	printf("\nNo of Ports to scan : %d\n", options->portCount);
-	printf("Scans to be performed :");
+	printf("Ports to scan : ");
+	printPortRanges(options);
+	printf("\nScans to be performed :");
 	for(int s = 0; s < SCAN_COUNT; s++) {
 		if(options->scans[s]) {
 			printf(" %s", scanName(s));
 		}
 	}
 	printf("\nNo of threads : %d\n", options->speedup);
-	if(options->timeout != DEFAULT_TIMEOUT) {
-		printf("Timeout : %d ms\n", options->timeout);
-	}
+	printf("Timeout : %d ms\n", options->timeout);
 	if(options->ttl != DEFAULT_TTL) {
 		printf("TTL : %d\n", options->ttl);
 	}

@@ -1,7 +1,7 @@
 /**
  * @file    netutils.c
  * @brief   Internet checksum (RFC 1071), the TCP/UDP checksum over the pseudo-header,
- *          and a millisecond clock.
+ *          and a millisecond clock that never goes back.
  */
 
 #include "ft_nmap.h"
@@ -62,8 +62,8 @@ uint16_t transportChecksum(
 
 uint64_t nowMs(void)
 {
-	struct timeval tv;
+	struct timespec now;
 
-	gettimeofday(&tv, NULL);
-	return (uint64_t)tv.tv_sec * 1000 + (uint64_t)tv.tv_usec / 1000;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	return (uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000;
 }

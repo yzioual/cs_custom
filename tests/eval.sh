@@ -162,6 +162,7 @@ run_ft full --ip "$TARGET"
 echo "    scan took $(scanTook) s"
 check "exit 0" [ "$RC" -eq 0 ]
 check "header: 1024 ports to scan" has "No of Ports to scan : 1024\$"
+check "header: the port range" has "^Ports to scan : 1-1024\$"
 check "the 6 scan types are in the header" has "Scans to be performed : SYN NULL FIN XMAS ACK UDP\$"
 ftStates "$OUT" > "$LOG/full.states"
 check "every port has 6 results (1024 x 6 = 6144)" [ "$(wc -l < "$LOG/full.states")" -eq 6144 ]
