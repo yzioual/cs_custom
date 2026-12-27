@@ -58,19 +58,30 @@ static bool assignPacket(const Packet* packet, const Probe* probes, Reply* repli
 	return false;
 }
 
-int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, int timeoutMs)
+/**
+ * @brief   Collect replies until every probe is answered or the deadline passes.
+ *
+ *          Probes already answered are left alone, so the caller can send the silent ones
+ *          again and call this once more with the same arrays.
+ *
+ * @param   replies   One per probe, zeroed by the caller before the first call.
+ * @param   deadline  When to stop, on the nowMs() clock.
+ * @return  The number of probes still unanswered, or -1 if the capture failed.
+ */
+int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, uint64_t deadline)
 {
 	struct pcap_pkthdr* header;
 	const u_char* frame;
 	Packet packet;
 	int offset = linkOffset(pcap_datalink(handle));
-	uint64_t deadline = nowMs() + (uint64_t)timeoutMs;
-	int waiting = count;
+	int waiting = 0;
 	int rc = 1;
 
-	memset(replies, 0, sizeof(*replies) * (size_t)count);
 	if(offset < 0) {
 		return (fprintf(stderr, "[ft_nmap] unsupported link type %d\n", pcap_datalink(handle)), -1);
+	}
+	for(int i = 0; i < count; i++) {
+		waiting += !replies[i].received;
 	}
 
 	while(waiting > 0 && (rc = waitForPackets(handle, deadline)) > 0) {
@@ -84,5 +95,5 @@ int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int coun
 			return (fprintf(stderr, "[ft_nmap] pcap_next_ex: %s\n", pcap_geterr(handle)), -1);
 		}
 	}
-	return (rc < 0 ? -1 : 0);
+	return (rc < 0 ? -1 : waiting);
 }

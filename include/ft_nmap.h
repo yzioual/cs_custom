@@ -32,6 +32,10 @@
 #define DEFAULT_SPEEDUP 0
 #define DEFAULT_TIMEOUT 700 /* ms to wait for the replies of one batch */
 #define MAX_TIMEOUT 60000
+#define SEND_ATTEMPTS 3 /* sends per silent probe, spread over the timeout: packets get lost */
+#define UDP_RETRY_PERIOD 1000 /* ms: Linux sends one ICMP error per second to a given host */
+#define UDP_RETRY_DRY 2 /* give up after this many UDP retries without news from the target */
+#define UDP_RETRY_PORTS 16 /* no UDP retry above this: at one answer per second, 1024 ports take 17 min */
 #define DEFAULT_TTL 64
 #define SRC_PORT_BASE 40000 /* probes leave from 40000 + scan type: tells apart the 6 scans of one port */
 #define BATCH_PORTS 16 /* ports sent together, then one wait for all their replies */
@@ -149,7 +153,7 @@ pcap_t* openCapture(const Target* target);
 int linkOffset(int datalink);
 bool decodePacket(const u_char* frame, size_t caplen, int offset, Packet* out);
 int waitForPackets(pcap_t* handle, uint64_t deadline);
-int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, int timeoutMs);
+int waitForReplies(pcap_t* handle, const Probe* probes, Reply* replies, int count, uint64_t deadline);
 int scanTarget(int sock, const Options* options, const Target* target, PortResult* results);
 bool reverseDns(struct in_addr addr, char* host, size_t len);
 

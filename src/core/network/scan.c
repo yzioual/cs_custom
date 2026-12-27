@@ -26,6 +26,7 @@ typedef struct {
 	PortResult* results;
 	int nextBatch;
 	pthread_mutex_t lock;
+	int udpClosed; /* UDP probes answered by an ICMP error, all workers together; the lock guards it too */
 } ScanJob;
 
 /*
@@ -56,13 +57,94 @@ static int buildBatch(const ScanJob* job, int first, int count, Probe* probes)
 }
 
 /**
+ * @brief   Send the probes of a batch that have no reply yet.
+ *
+ * @param   udpOnly  Leave the silent TCP probes alone.
+ * @param   sent     Out: set to true for each probe that left; never set back to false.
+ * @return  The number of probes that needed sending.
+ */
+static int sendUnanswered(const ScanJob* job, const Probe* probes, const Reply* replies, bool* sent, int n,
+	bool udpOnly)
+{
+	int silent = 0;
+
+	for(int i = 0; i < n; i++) {
+		if(replies[i].received || (udpOnly && probes[i].scan != SCAN_UDP)) {
+			continue;
+		}
+		silent++;
+		if(sendProbe(job->skt, &probes[i]) == 0) {
+			sent[i] = true;
+		}
+	}
+	return silent;
+}
+
+/**
+ * @brief   Add this worker's new ICMP answers to the total of the whole scan.
+ *
+ * @param   counted  In/out: how many answers of this batch are already in the total.
+ * @return  The total, all workers together.
+ */
+static int countUdpClosed(ScanJob* job, const Probe* probes, const Reply* replies, int n, int* counted)
+{
+	int closed = 0;
+	int total;
+
+	for(int i = 0; i < n; i++) {
+		closed += (probes[i].scan == SCAN_UDP && replies[i].received && replies[i].protocol == IPPROTO_ICMP);
+	}
+	pthread_mutex_lock(&job->lock);
+	job->udpClosed += closed - *counted;
+	total = job->udpClosed;
+	pthread_mutex_unlock(&job->lock);
+	*counted = closed;
+	return total;
+}
+
+/**
+ * @brief   Ask the silent UDP ports again, at the pace of the target's ICMP errors.
+ *
+ *          A host that answers closed UDP ports with ICMP limits those errors (Linux: about
+ *          6 at once, then 1 per second), so silence means nothing until it had time to
+ *          answer. A host that never sent one is filtering: no retry, no time lost.
+ *          Only for scans of UDP_RETRY_PORTS ports or fewer: a big one would take minutes.
+ *
+ * @return  0, or -1 if the capture failed.
+ */
+static int retryUdp(ScanJob* job, pcap_t* capture, const Probe* probes, Reply* replies, bool* sent, int n)
+{
+	int counted = 0;
+	int seen = 0;
+	int dry = 0;
+
+	if(job->options->portCount > UDP_RETRY_PORTS) {
+		return 0;
+	}
+	while(true) {
+		int total = countUdpClosed(job, probes, replies, n, &counted);
+
+		dry = (total > seen ? 0 : dry + 1);
+		seen = total;
+		if(total == 0 || dry >= UDP_RETRY_DRY || sendUnanswered(job, probes, replies, sent, n, true) == 0) {
+			return 0;
+		}
+		if(waitForReplies(capture, probes, replies, n, nowMs() + UDP_RETRY_PERIOD) < 0) {
+			return -1;
+		}
+	}
+}
+
+/**
  * @brief   Send every probe of one batch, wait once for all their replies, store the verdicts.
  *
  *          Probes go out on the shared raw socket without a lock: each sendto() is one
- *          system call that hands one whole packet to the kernel. The wait ends when every
- *          probe is answered or the timeout runs out. A probe that could not be sent, or a
- *          batch whose capture failed, is marked STATE_UNKNOWN: we never really asked, so
- *          calling the silence "Filtered" would be a lie.
+ *          system call that hands one whole packet to the kernel. The timeout is split into
+ *          SEND_ATTEMPTS parts, and each part starts by sending the silent probes again: one
+ *          lost packet does not decide a verdict, and a silent port still costs one timeout.
+ *          The wait ends early when every probe is answered. A probe that could not be sent,
+ *          or a batch whose capture failed, is marked STATE_UNKNOWN: we never really asked,
+ *          so calling the silence "Filtered" would be a lie.
  *
  * @param   job      The shared scan job (options, target, results table).
  * @param   capture  This worker's pcap handle, already open BEFORE the first send.
@@ -73,17 +155,22 @@ static int buildBatch(const ScanJob* job, int first, int count, Probe* probes)
 static void scanBatch(ScanJob* job, pcap_t* capture, int first, int count)
 {
 	Probe probes[BATCH_PORTS * SCAN_COUNT];
-	Reply replies[BATCH_PORTS * SCAN_COUNT];
-	bool sent[BATCH_PORTS * SCAN_COUNT];
+	Reply replies[BATCH_PORTS * SCAN_COUNT] = { 0 };
+	bool sent[BATCH_PORTS * SCAN_COUNT] = { false };
 	int n = buildBatch(job, first, count, probes);
 	int perPort = n / count;
+	int timeout = job->options->timeout;
+	int waiting = n;
 	bool captured;
 
-	for(int i = 0; i < n; i++) {
-		sent[i] = (sendProbe(job->skt, &probes[i]) == 0);
+	for(int i = 0; i < SEND_ATTEMPTS && waiting > 0; i++) {
+		int wait = timeout * (i + 1) / SEND_ATTEMPTS - timeout * i / SEND_ATTEMPTS;
+
+		sendUnanswered(job, probes, replies, sent, n, false);
+		waiting = waitForReplies(capture, probes, replies, n, nowMs() + (uint64_t)wait);
 	}
 
-	captured = (waitForReplies(capture, probes, replies, n, job->options->timeout) == 0);
+	captured = (waiting >= 0 && retryUdp(job, capture, probes, replies, sent, n) == 0);
 	for(int i = 0; i < n; i++) {
 		PortResult* result = &job->results[first + i / perPort];
 
