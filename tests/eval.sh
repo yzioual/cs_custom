@@ -269,6 +269,11 @@ run_ft longline --file "$LOG/longline.txt" --ports 80 --scan SYN --timeout 100
 check "a 1200-character line in a file: 100 targets, none cut in two" \
     [ "$(grep -c '^IP address: 127\.0\.0\.111$' "$OUT")" -eq 100 ]
 
+section "8a. Scanning our own source ports"
+run_ft srcports --ip 127.0.0.1 --ports 40000-40005
+check "ports 40000-40005 of this machine: no Unknown, no false Open" \
+    bash -c "[ $RC -eq 0 ] && ! grep -qE 'Unknown|\\(Open\\)' $OUT"
+
 section "8b. Threads really make it faster ($SPEED_TARGET --ports $SPEED_PORTS --scan SYN)"
 if reachable "$SPEED_TARGET"; then
     run_ft speed0 --ip "$SPEED_TARGET" --ports "$SPEED_PORTS" --scan SYN --speedup 0

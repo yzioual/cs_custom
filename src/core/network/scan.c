@@ -22,6 +22,7 @@
  */
 typedef struct {
 	int skt;
+	int srcPortBase; /* probes leave from srcPortBase + scan type */
 	const Options* options;
 	const Target* target;
 	PortResult* results;
@@ -49,7 +50,7 @@ static int buildBatch(const ScanJob* job, int first, int count, Probe* probes)
 				.scan = s,
 				.src = job->target->source,
 				.dst = job->target->addr,
-				.srcPort = SRC_PORT_BASE + s,
+				.srcPort = job->srcPortBase + s,
 				.dstPort = job->options->ports[p],
 				.ttl = job->options->ttl,
 			};
@@ -338,6 +339,29 @@ static void runWorkers(ScanJob* job)
 /* --- public API --- */
 
 /**
+ * @brief   Choose SCAN_COUNT source ports in a row that are not being scanned.
+ *
+ *          pcap also shows the packets we send. When we scan our own address, a probe from
+ *          port A to port B looks exactly like the reply to a probe from B to A: with no
+ *          port on both sides, that can never happen.
+ *
+ * @param   options  The parsed options; options->ports is sorted.
+ * @return  The first of the source ports. Each scanned port moves it by SCAN_COUNT at most,
+ *          so it stays under SRC_PORT_BASE + MAX_PORTS * SCAN_COUNT = 46144.
+ */
+static int pickSrcPortBase(const Options* options)
+{
+	int base = SRC_PORT_BASE;
+
+	for(int i = 0; i < options->portCount; i++) {
+		if(options->ports[i] >= base && options->ports[i] < base + SCAN_COUNT) {
+			base = options->ports[i] + 1;
+		}
+	}
+	return base;
+}
+
+/**
  * @brief   Scan every selected port of one target with every selected scan.
  *
  *          Fills results[i].port, prints "Scanning..", one dot per batch and the scan time
@@ -357,6 +381,7 @@ int scanTarget(
 {
 	ScanJob job = {
 		.skt = skt,
+		.srcPortBase = pickSrcPortBase(options),
 		.options = options,
 		.target = target,
 		.results = results,
