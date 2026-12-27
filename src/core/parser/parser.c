@@ -36,27 +36,38 @@ static int addTarget(Options* options, const char* arg)
 	return 0;
 }
 
-static int readTargets(FILE* file, Options* options)
+/* Adds every target of one line. The line is modified by strtok. */
+static int addLineTargets(char* line, Options* options)
 {
-	char line[1024];
+	char* comment = strchr(line, '#');
 
-	while(fgets(line, sizeof(line), file) != NULL) {
-		char* comment = strchr(line, '#');
-		if(comment != NULL) {
-			*comment = '\0';
-		}
-		char* token = strtok(line, FILE_SEPARATORS);
-		while(token != NULL) {
-			if(addTarget(options, token) != 0) {
-				return (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1);
-			}
-			token = strtok(NULL, FILE_SEPARATORS);
-		}
+	if(comment != NULL) {
+		*comment = '\0';
 	}
-	if(ferror(file)) {
-		return (fprintf(stderr, "[ft_nmap] cannot read file: %s\n", strerror(errno)), -1);
+	for(char* token = strtok(line, FILE_SEPARATORS); token != NULL; token = strtok(NULL, FILE_SEPARATORS)) {
+		if(addTarget(options, token) != 0) {
+			return (fprintf(stderr, "[ft_nmap] allocation failed\n"), -1);
+		}
 	}
 	return 0;
+}
+
+static int readTargets(FILE* file, Options* options)
+{
+	char* line = NULL;
+	size_t size = 0;
+	int ret = 0;
+
+	/* getline: a line cut by a fixed buffer would also cut an address in two */
+	while(ret == 0 && getline(&line, &size, file) != -1) {
+		ret = addLineTargets(line, options);
+	}
+	if(ret == 0 && !feof(file)) {
+		fprintf(stderr, "[ft_nmap] cannot read file: %s\n", strerror(errno));
+		ret = -1;
+	}
+	free(line);
+	return ret;
 }
 
 static int parseFile(const char* arg, Options* options)

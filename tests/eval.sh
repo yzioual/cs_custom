@@ -260,8 +260,14 @@ missing file|--file /nonexistent/targets
 a directory as file|--file /tmp
 unresolvable host|--ip no.such.host.invalid --ports 80
 invalid IPv4|--ip 999.1.1.1 --ports 80
+incomplete IPv4|--ip 192.168.1 --ports 80
+IPv4 as one number|--ip 127 --ports 80
 empty target|--ip "" --ports 80
 LIST
+for i in $(seq 100); do printf '127.0.0.111,'; done > "$LOG/longline.txt"
+run_ft longline --file "$LOG/longline.txt" --ports 80 --scan SYN --timeout 100
+check "a 1200-character line in a file: 100 targets, none cut in two" \
+    [ "$(grep -c '^IP address: 127\.0\.0\.111$' "$OUT")" -eq 100 ]
 
 section "8b. Threads really make it faster ($SPEED_TARGET --ports $SPEED_PORTS --scan SYN)"
 if reachable "$SPEED_TARGET"; then

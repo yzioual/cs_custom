@@ -33,6 +33,18 @@ static int findSourceAddr(struct in_addr dst, struct in_addr* src)
 	return 0;
 }
 
+/*
+ * getaddrinfo() also takes the old short forms: "192.168.1" means 192.168.0.1, and "127"
+ * means 0.0.0.127. Nobody types them on purpose, so refuse them instead of scanning
+ * another machine.
+ */
+static bool isShortAddress(const char* input)
+{
+	struct in_addr addr;
+
+	return inet_aton(input, &addr) != 0 && inet_pton(AF_INET, input, &addr) != 1;
+}
+
 /* --- public API --- */
 
 int resolveTarget(const char* input, Target* target)
@@ -41,6 +53,9 @@ int resolveTarget(const char* input, Target* target)
 	struct addrinfo* res;
 	int err;
 
+	if(isShortAddress(input)) {
+		return (fprintf(stderr, "[ft_nmap] '%s' is not a full IPv4 address (a.b.c.d)\n", input), -1);
+	}
 	memset(target, 0, sizeof(*target));
 	snprintf(target->name, sizeof(target->name), "%s", input);
 
