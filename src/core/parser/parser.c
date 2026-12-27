@@ -127,6 +127,20 @@ static const char* takeValue(int ac, char** av, int* i)
 	return av[++*i];
 }
 
+/* --scan takes every word up to the next option: "--scan SYN NULL" is "--scan SYN,NULL". */
+static int parseScanWords(const char* value, int ac, char** av, int* i, Options* options)
+{
+	if(parseScans(value, options) != 0) {
+		return -1;
+	}
+	while(*i + 1 < ac && av[*i + 1][0] != '-') {
+		if(parseScans(av[++*i], options) != 0) {
+			return -1;
+		}
+	}
+	return 0;
+}
+
 static int parseSourceIp(const char* value, Options* options)
 {
 	if(inet_pton(AF_INET, value, &options->sourceIp) != 1) {
@@ -154,9 +168,6 @@ static int parseOption(int ac, char** av, int* i, Options* options)
 	if((strcmp(opt, OPT_PORTS) == 0 || strcmp(opt, OPT_PORT) == 0) && options->portCount != 0) {
 		return (fprintf(stderr, "[ft_nmap] only one --ports allowed, separate ranges with commas\n"), -1);
 	}
-	if(strcmp(opt, OPT_SCAN) == 0 && anyScan(options)) {
-		return (fprintf(stderr, "[ft_nmap] only one --scan allowed, separate types with commas\n"), -1);
-	}
 
 	bool known = strcmp(opt, OPT_IP) == 0 || strcmp(opt, OPT_FILE) == 0 || strcmp(opt, OPT_SPEEDUP) == 0
 		|| strcmp(opt, OPT_PORTS) == 0 || strcmp(opt, OPT_PORT) == 0 || strcmp(opt, OPT_SCAN) == 0
@@ -181,7 +192,7 @@ static int parseOption(int ac, char** av, int* i, Options* options)
 		return parsePorts(value, options);
 	}
 	if(strcmp(opt, OPT_SCAN) == 0) {
-		return parseScans(value, options);
+		return parseScanWords(value, ac, av, i, options);
 	}
 	if(strcmp(opt, OPT_TIMEOUT) == 0) {
 		return parseInt(value, 1, MAX_TIMEOUT, &options->timeout);

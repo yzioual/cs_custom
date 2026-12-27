@@ -141,6 +141,10 @@ run_ft noargs
 check "no arguments: help screen, exit 0" bash -c "[ $RC -eq 0 ] && grep -q -- '--help' $OUT"
 check "help lists --ports --ip --file --speedup --scan" \
     bash -c "for o in --ports --ip --file --speedup --scan; do grep -q -- \"\$o\" $OUT || exit 1; done"
+for syntax in "SYN,NULL" "SYN/NULL" "SYN+NULL" "SYN NULL" "syn --scan null"; do
+    run_ft syntax --ip 127.0.0.1 --ports 80 --scan $syntax
+    check "--scan $syntax: runs SYN and NULL" has "Scans to be performed : SYN NULL\$"
+done
 run_ft help --help
 check "--help: help screen, exit 0" bash -c "[ $RC -eq 0 ] && grep -q 'Help Screen' $OUT"
 if command -v setpriv > /dev/null; then

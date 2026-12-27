@@ -5,6 +5,8 @@
 
 #include "ft_nmap.h"
 
+#define SCAN_SEPARATORS ",/+ \t"
+
 static const char* scantypes[SCAN_COUNT] = {
 	[SCAN_SYN] = "SYN",
 	[SCAN_NULL] = "NULL",
@@ -26,7 +28,7 @@ static int findScan(const char* name)
 
 static int markScans(char* copy, Options* options)
 {
-	char* token = strtok(copy, ",");
+	char* token = strtok(copy, SCAN_SEPARATORS);
 	bool any = false;
 
 	while(token != NULL) {
@@ -36,7 +38,7 @@ static int markScans(char* copy, Options* options)
 		}
 		options->scans[index] = true;
 		any = true;
-		token = strtok(NULL, ",");
+		token = strtok(NULL, SCAN_SEPARATORS);
 	}
 	if(!any) {
 		return (fprintf(stderr, "[ft_nmap] empty scan list\n"), -1);
